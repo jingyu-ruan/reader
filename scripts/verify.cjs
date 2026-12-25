@@ -15,8 +15,11 @@ for(const {files,symbols} of Object.values(manifest.areas)){
   for(const symbol of symbols) assert.ok(source.includes(symbol),'Stale context entry: '+symbol)
 }
 for(const match of css.matchAll(/url\(([^)]+)\)/g)){
-  const font=fs.readFileSync('dist/'+match[1])
-  assert.equal(font.toString('ascii',0,4),'wOF2',match[1])
+  const file=match[1].trim().replace(/^(['"])(.*)\1$/,'$2')
+  assert.match(file,/^[\w.-]+\.(woff2|svg)$/i)
+  const asset=fs.readFileSync('dist/'+file)
+  if(/\.svg$/i.test(file)) assert.match(asset.toString(),/^\s*<svg\b[^>]*>[\s\S]*<\/svg>\s*$/,file)
+  else assert.equal(asset.toString('ascii',0,4),'wOF2',file)
 }
 for(const filename of fs.readdirSync('dist').filter(n=>n.endsWith('.js')))
   cp.execFileSync(process.execPath,['--check','dist/'+filename])
