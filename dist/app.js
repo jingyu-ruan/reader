@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s), main=$('main'), box=$('dialog'), list=$('#
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const svg=(n,w=18)=>'<svg aria-hidden="true" width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+icons[n]+'</svg>'
 const btn=(a,t,c='',label='')=>'<button data-act="'+esc(a)+'" class="'+c+'" '+(label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':'')+'>'+t+'</button>'
-const icon=(a,n,t,c='')=>btn(a,n==='Aa'?'<b style="font:21px Georgia">Aa</b>':svg(n,20),'icon '+c,t)
+const icon=(a,n,t,c='')=>btn(a,n==='Aa'?'<b>Aa</b>':svg(n,20),'icon '+c,t)
 const topics={ai:'AI 与个人工具',career:'职业发展',frontend:'前端与设计',life:'生活与写作',thinking:'个人思考',investing:'投资与经济','data-science':'实验与因果推断','machine-learning':'机器学习'}
 const themes=[
  ['米白与棕色','#fcfbf7','#f3f1eb','#302e29','#736f65','#956921','#fff'],
