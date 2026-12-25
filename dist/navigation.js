@@ -21,7 +21,7 @@ window.addEventListener('hashchange',()=>{
  else if(cur)history.replaceState(null,'',route(cur))
 })
 
-const orders={group:'按主题',created:'创建时间',title:'标题',recent:'最近阅读'}
+const orders={group:'主题',created:'创建时间',title:'标题',recent:'最近阅读'}
 let order=localStorage.memoOrder||'group'
 if(!Object.hasOwn(orders,order))order='group'
 function sortedMemos(){
