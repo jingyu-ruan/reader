@@ -2,9 +2,8 @@ const panels=['stars','recent','calendar','style']
 const nav=$('nav')
 $('#search kbd').textContent=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K'
 const specs={
- size:['字号',12,40,1],
+ size:['字号',...sizeLimits,1,[14,18,22,26]],
  weight:['字重',300,600,1,[300,400,500,600]],
- kaiWeight:['字重',300,500,100,[300,400,500]],
  leading:['行高',1.5,2.3,.01,[1.5,1.75,1.95,2.3]],
  measure:['行宽',28,46,1,[28,34,39,46]]
 }
@@ -12,38 +11,39 @@ function field(k){
  const [label,min,max,step,points]=specs[k]
  const val=prefs[k]
  const input='<input type="number" inputmode="'+(step<1?'decimal':'numeric')+'" aria-label="'+label+'" data-number="'+k+'" step="'+step+'" min="'+min+'" max="'+max+'" value="'+val+'">'
- const track=points?'<div class="track"><input aria-label="'+label+'滑块" type="range" data-range="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><div class="ticks">'+points.map(n=>btn('preset:'+k+':'+n,'','',label+' '+n).replace('<button','<button style="left:'+100*(n-min)/(max-min)+'%"')).join('')+'</div></div>':''
- return '<div data-field="'+k+'" class="field"><span>'+label+'</span>'+(points?track+input:'<div class="stepper">'+icon('minus','Minus','缩小')+input+icon('plus','Plus','放大')+'</div>')+'</div>'
+ const track='<div class="track"><input aria-label="'+label+'滑块" type="range" data-range="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><div class="ticks">'+points.map(n=>btn('preset:'+k+':'+n,'','',label+' '+n).replace('<button','<button style="left:'+100*(n-min)/(max-min)+'%"')).join('')+'</div></div>'
+ const name=k==='leading'?btn('autoLeading',label,'automatic','自动行高'):'<span>'+label+'</span>'
+ return '<div data-field="'+k+'" class="field">'+name+track+input+'</div>'
+}
+function showLeadingMode(){
+ const button=box.querySelector('.automatic')
+ button.setAttribute('aria-pressed',prefs.autoLeading)
+ button.title=prefs.autoLeading?'自动行高 · 点击切换为手动':'手动行高 · 点击恢复自动'
 }
 function settings(){
  const colors=themes.map((t,i)=>btn('theme:'+i,'<i style="background:linear-gradient(135deg,'+t[1]+' 50%,'+t[5]+' 50%)"></i>','palette '+(prefs.theme===i?'chosen':''),t[0])).join('')
- const type=['黑体','宋体','楷体'].map((x,i)=>btn('font:'+i,x,prefs.font===i?'chosen':'')).join('')
- const keys=['size',prefs.font===2?'kaiWeight':'weight','leading','measure']
+ const type=['清爽','书卷'].map((x,i)=>btn('font:'+i,x,prefs.font===i?'chosen':'')).join('')
+ const keys=['size','weight','leading','measure']
  dialog('阅读设置','<section class="controls"><div class="colors">'+colors+'</div><div class="opts">'+type+'</div>'+keys.map(field).join('')+'</section>')
  refreshSettings()
 }
 function refreshSettings(){
- const group=$('.opts')
- $('.colors').style.setProperty('--palette',prefs.theme)
+ const group=box.querySelector('.opts')
+ box.querySelector('.colors').style.setProperty('--palette',prefs.theme)
  group.style.setProperty('--index',prefs.font)
  for(const [selector,index] of [['.opts button',prefs.font],['.colors button',prefs.theme]]){
   box.querySelectorAll(selector).forEach((b,i)=>b.classList.toggle('chosen',i===index))
  }
- const weight=prefs.font===2?'kaiWeight':'weight'
- const previous=box.querySelector('[data-field="weight"],[data-field="kaiWeight"]')
- if(previous.dataset.field!==weight){
-  previous.outerHTML=field(weight)
-  reveal(box.querySelector('[data-field="'+weight+'"] .track'),0,-6,false,240)
- }
- for(const k of ['size',weight,'leading','measure'])paint(k)
+ showLeadingMode()
+ for(const k of Object.keys(specs))paint(k)
  box.querySelectorAll('.opts button,.palette').forEach(b=>b.setAttribute('aria-pressed',b.classList.contains('chosen')))
 }
 function paint(k){
- const row=$('[data-field="'+k+'"]'), val=prefs[k]
+ const row=box.querySelector('[data-field="'+k+'"]'), val=prefs[k]
  const range=row.querySelector('[type=range]')
  const number=row.querySelector('[type=number]')
  if(number!==document.activeElement)number.value=val
- if(!range)return
+ cancelAnimationFrame(range.frame)
  range.value=val
  range.style.setProperty('--fill',100*(val-range.min)/(range.max-range.min)+'%')
  row.querySelectorAll('.ticks button').forEach(b=>{
@@ -56,7 +56,7 @@ function tweenThumb(range,from,to){
  const started=performance.now()
  function frame(now){
   if(!range.isConnected)return
-  const t=Math.min(1,(now-started)/170)
+  const t=Math.min(1,(now-started)/180)
   range.value=from+(to-from)*(1-(1-t)**3)
   range.style.setProperty('--fill',100*(range.value-range.min)/(range.max-range.min)+'%')
   if(t<1)range.frame=requestAnimationFrame(frame)
@@ -69,8 +69,12 @@ function adjust(k,n,animate=false){
  const before=prefs[k]
  const [,min,max,step]=specs[k],p=position()
  prefs[k]=Number(Math.min(max,Math.max(min,Math.round(n/step)*step)).toFixed(2))
- apply();restore(p);paint(k)
- if(animate&&range&&!reduced.matches&&before!==prefs[k]&&k!=='kaiWeight')tweenThumb(range,before,prefs[k])
+ if(k==='leading'){
+  prefs.autoLeading=false
+  showLeadingMode()
+ }
+ apply();settleReading(p);paint(k)
+ if(animate&&range&&!reduced.matches&&before!==prefs[k])tweenThumb(range,before,prefs[k])
 }
 box.oninput=e=>{
  const t=e.target,k=t.dataset.range
@@ -83,38 +87,34 @@ box.oninput=e=>{
 }
 box.onfocusin=e=>{
  const t=e.target,k=t.dataset.number
- if(k){t.dataset.before=prefs[k];t.select()}
+ if(k){t.dataset.before=prefs[k];t.dataset.wasAuto=prefs.autoLeading;t.select()}
 }
 box.onfocusout=e=>{
  const t=e.target,k=t.dataset.number
  if(!k||!t.isConnected)return
- if(t.value&&Number.isFinite(t.valueAsNumber))adjust(k,t.valueAsNumber)
+ if(t.value&&Number.isFinite(t.valueAsNumber)&&t.valueAsNumber!==prefs[k])adjust(k,t.valueAsNumber)
  t.value=prefs[k]
 }
 box.onkeydown=e=>{
  const t=e.target,k=t.dataset.number
  if(!k)return
  e.stopPropagation()
- if(e.key==='Escape'){e.preventDefault();t.value=t.dataset.before;t.blur()}
+ if(e.key==='Escape'){
+  e.preventDefault()
+  t.value=t.dataset.before
+  t.blur()
+  if(k==='leading'&&t.dataset.wasAuto==='true'&&!prefs.autoLeading){
+   const anchor=position()
+   prefs.autoLeading=true;apply();settleReading(anchor);refreshSettings()
+  }
+ }
  if(e.key==='Enter'){e.preventDefault();t.blur()}
 }
-let held=false,waitPress,repeatPress
-box.onpointerdown=e=>{
+box.addEventListener('pointerdown',e=>{
+ previewOnly=false
+ clearPanelTimers()
  if(e.target.dataset.range)cancelAnimationFrame(e.target.frame)
- held=false
- const b=e.target.closest('.stepper button')
- if(!b)return
- b.setPointerCapture(e.pointerId)
- waitPress=setTimeout(()=>{
-  held=true
-  const delta=b.dataset.act==='plus'?1:-1
-  adjust('size',prefs.size+delta)
-  repeatPress=setInterval(()=>adjust('size',prefs.size+delta),100)
- },380)
-}
-function stopPress(){clearInterval(repeatPress);clearTimeout(waitPress);setTimeout(()=>held=false,0)}
-for(const name of ['pointerup','pointercancel','lostpointercapture'])box.addEventListener(name,stopPress)
-window.addEventListener('blur',stopPress)
+})
 document.addEventListener('pointerdown',e=>{
  if(!box.open||box.contains(e.target))return
  const trigger=e.target.closest('[data-act]')
@@ -189,8 +189,9 @@ function positionHint(){
  if(!trigger||hint.hidden)return
  const r=trigger.getBoundingClientRect()
  const x=r.left+(r.width-hint.offsetWidth)/2
- hint.style.left=Math.max(8,Math.min(x,innerWidth-hint.offsetWidth-8))+'px'
- hint.style.top=(r.bottom+6)+'px'
+ const snap=v=>windowsUI?Math.round(v*devicePixelRatio)/devicePixelRatio:v
+ hint.style.left=snap(Math.max(8,Math.min(x,innerWidth-hint.offsetWidth-8)))+'px'
+ hint.style.top=snap(r.bottom+6)+'px'
 }
 function requestHint(button,instant=false){
  if(body.classList.contains('showKeys'))return
@@ -205,14 +206,14 @@ function requestHint(button,instant=false){
   hint.replaceChildren(button.getAttribute('aria-label'),cap)
   button.setAttribute('aria-describedby',hint.id)
   hint.hidden=false;positionHint()
- },instant||performance.now()<quickUntil?0:350)
+ },instant||performance.now()<quickUntil?0:260)
 }
 function leaveHint(){
- clearTimeout(openTimer);clearTimeout(closeTimer);closeTimer=setTimeout(dismissHint,140)
+ clearTimeout(openTimer);clearTimeout(closeTimer);closeTimer=setTimeout(dismissHint,120)
 }
 document.addEventListener('pointerover',e=>{
  const b=e.target.closest('[data-tip]')
- if(b&&e.pointerType!=='touch')requestHint(b)
+ if(b&&e.pointerType!=='touch'&&!panels.includes(b.dataset.act))requestHint(b)
 })
 document.addEventListener('pointerout',e=>{
  if(trigger&&trigger.contains(e.target)&&!trigger.contains(e.relatedTarget))leaveHint()
@@ -230,3 +231,80 @@ document.addEventListener('pointerdown',dismissHint,true)
 window.addEventListener('blur',dismissHint)
 window.addEventListener('resize',positionHint)
 main.addEventListener('scroll',dismissHint)
+
+// A preview belongs to its trigger and its flyout. Explicit clicks take priority.
+const hoverMs={open:260,leave:220,diagonal:95}
+let previewOnly=false,showPanelTimer,hidePanelTimer
+let sample=null,waitingFor=null
+function clearPanelTimers(){
+ waitingFor=null
+ clearTimeout(showPanelTimer)
+ clearTimeout(hidePanelTimer)
+}
+function cancelPreview(){
+ clearPanelTimers()
+ if(previewOnly)dismissPanel()
+}
+function leavePreview(){
+ clearPanelTimers()
+ if(previewOnly)hidePanelTimer=setTimeout(cancelPreview,hoverMs.leave)
+}
+// Project the pointer's recent direction onto the top of the open panel.
+// Only delay a neighbouring trigger while the pointer heads into this panel.
+function approachesPanel(point,now){
+ if(!sample||now-sample.time>110)return false
+ const dy=point.clientY-sample.y
+ if(dy<2)return false
+ const r=box.getBoundingClientRect()
+ if(r.width<=0||point.clientY>r.top+5)return false
+ const projected=point.clientX+(r.top-point.clientY)*(point.clientX-sample.x)/dy
+ return projected>=r.left-10&&projected<=r.right+10
+}
+function openWhenReady(button,delay){
+ clearTimeout(showPanelTimer)
+ showPanelTimer=setTimeout(()=>{
+  waitingFor=null
+  if(!button.isConnected||button.closest('[inert]')||box.open&&!previewOnly)return
+  action(button.dataset.act,button,true)
+ },delay)
+}
+document.addEventListener('pointermove',e=>{
+ if(e.pointerType!=='mouse')return
+ const now=performance.now()
+ if(waitingFor&&waitingFor.contains(e.target)&&sample){
+  if(approachesPanel(e,now))openWhenReady(waitingFor,hoverMs.diagonal)
+  else if(e.clientY<sample.y||Math.abs(e.clientX-sample.x)>5)openWhenReady(waitingFor,0)
+ }
+ if(!sample||now-sample.time>=18)sample={x:e.clientX,y:e.clientY,time:now}
+})
+function hoverPanel(e){
+ if(e.pointerType!=='mouse'||e.buttons||!cur||body.classList.contains('showKeys'))return
+ const b=e.target.closest('[aria-controls="box"]')
+ if(!b||b.contains(e.relatedTarget)||box.open&&!previewOnly)return
+ clearPanelTimers()
+ dismissHint()
+ if(box.open&&origin===b)return
+ const warm=previewOnly&&origin?.parentElement===b.parentElement
+ if(previewOnly&&!warm)cancelPreview()
+ if(warm&&approachesPanel(e,performance.now()))waitingFor=b
+ openWhenReady(b,waitingFor?hoverMs.diagonal:warm?0:hoverMs.open)
+}
+document.addEventListener('pointerover',hoverPanel)
+document.addEventListener('pointerout',e=>{
+ const b=e.target.closest('[aria-controls="box"]')
+ if(b&&!b.contains(e.relatedTarget))leavePreview()
+})
+box.addEventListener('pointerenter',clearPanelTimers)
+box.addEventListener('pointerleave',leavePreview)
+box.addEventListener('focusin',()=>{previewOnly=false;clearPanelTimers()})
+document.addEventListener('pointerdown',clearPanelTimers,true)
+document.addEventListener('keydown',e=>{
+ clearPanelTimers()
+ if(e.key==='Escape'&&previewOnly){
+  e.preventDefault();e.stopImmediatePropagation();cancelPreview()
+ }else if(previewOnly&&e.key!=='Tab')cancelPreview()
+},true)
+window.addEventListener('blur',cancelPreview)
+window.addEventListener('resize',cancelPreview)
+main.addEventListener('scroll',cancelPreview)
+list.addEventListener('scroll',cancelPreview)

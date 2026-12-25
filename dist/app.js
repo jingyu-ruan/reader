@@ -1,3 +1,5 @@
+const windowsUI=/^Win/i.test(navigator.userAgentData?.platform||navigator.platform||'')
+document.body.classList.toggle('windows-ui',windowsUI)
 const $=s=>document.querySelector(s), main=$('main'), box=$('dialog'), list=$('#list'), q=$('#q')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const svg=(n,w=18)=>'<svg aria-hidden="true" width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+icons[n]+'</svg>'
@@ -9,9 +11,15 @@ const themes=[
  ['白色与蓝灰','var(--sand-1)','var(--sand-3)','var(--sand-12)','var(--sand-11)','#516783','#fff'],
  ['浅绿与深绿','#f3f7f0','#e6ede3','#253b31','#596d60','#36654e','#fcfffa'],
  ['黑色与金色','#202223','#191b1c','#e1dfd8','#adaea9','#e2bb76','#303334']]
-const fonts=['ReaderSans,var(--ui)','ReaderSerif,var(--song)','ReaderKai,KaiTi,STKaiti,"Kaiti SC","楷体",FangSong,var(--song)']
-const initialPrefs={theme:0,size:18,font:0,bg:0,leading:1.95,measure:39,weight:400,kaiWeight:400}
-let prefs={...initialPrefs,...JSON.parse(localStorage.paperPrefs||'{}')}, recent=JSON.parse(localStorage.paperRecent||'[]'), stars=JSON.parse(localStorage.paperStars||'[]')
+const fonts=['InterReader,ReaderSans,ExtraSans,var(--ui)','LoraReader,ReaderSerif,ExtraSerif,var(--song)']
+const sizeLimits=[12,26]
+const initialPrefs={theme:0,size:18,font:0,bg:0,autoLeading:true,leading:1.85,measure:39,weight:400}
+const previousPrefs=JSON.parse(localStorage.paperPrefs||'{}')
+let prefs={...initialPrefs,...previousPrefs}, recent=JSON.parse(localStorage.paperRecent||'[]'), stars=JSON.parse(localStorage.paperStars||'[]')
+prefs.size=Math.min(sizeLimits[1],Math.max(sizeLimits[0],prefs.size))
+if(previousPrefs.autoLeading===undefined && previousPrefs.leading!=null && previousPrefs.leading!==1.95)prefs.autoLeading=false
+// Migrate the former calligraphic option to the book face once.
+if(prefs.font===2){prefs.font=1;prefs.weight=prefs.kaiWeight||400}
 let docs=[],cur,tab=0,month,raw='',pool=[]
 const mobile=matchMedia('(max-width:760px)')
 const md=markdownit({html:false,typographer:false})
@@ -24,8 +32,8 @@ function apply(){
  let s=document.body.style
  ;['paper','side','ink','mute','gold','white'].forEach((k,i)=>s.setProperty('--'+k,themes[prefs.theme][i+1]))
  s.setProperty('--paper',backgrounds()[prefs.bg]);s.setProperty('--size',prefs.size/16+'rem');s.setProperty('--font',fonts[prefs.font])
- s.setProperty('--weight',prefs.font===2?prefs.kaiWeight:prefs.weight)
- s.setProperty('--leading',prefs.leading);s.setProperty('--measure',prefs.measure+'em')
+ s.setProperty('--weight',prefs.weight)
+ setType()
  document.body.classList.toggle('serif',prefs.font===1)
  localStorage.paperPrefs=JSON.stringify(prefs)
 }
@@ -45,7 +53,7 @@ function motion(el,frames,duration=220){
  if(!reduced.matches)return el.animate(frames,{duration,easing:ease})
 }
 function reveal(el,x=0,y=0,blur=false,ms=220){
- motion(el,[{opacity:0,transform:'translate('+x+'px,'+y+'px)',filter:blur?'blur(3px)':'none'},
+ motion(el,[{opacity:0,transform:'translate('+x+'px,'+y+'px)',filter:blur&&!windowsUI?'blur(3px)':'none'},
  {opacity:1,transform:'none',filter:'none'}],ms)
 }
 const states=[{top:0},{top:0}]
@@ -69,13 +77,13 @@ function setFold(d,expand){
  const opened=states[tab].opened
  if(expand)opened.add(d.dataset.key);else opened.delete(d.dataset.key)
  const height=fold.scrollHeight
- const hidden={opacity:0,transform:'translateY(-6px)',filter:height<360?'blur(3px)':'none'}
+ const hidden={opacity:0,transform:'translateY(-6px)',filter:height<360&&!windowsUI?'blur(3px)':'none'}
  const visible={opacity:1,transform:'none',filter:'none'}
  const anim=motion(fold,[{height:from+'px'},{height:(expand?height:0)+'px'}],280)
  const finish=()=>{d.open=expand;d.classList.remove('closing')}
  if(!anim){finish();return}
  anim.onfinish=finish
- const fade=motion(content,[start||hidden,expand?visible:hidden],expand?240:160)
+ const fade=motion(content,[start||hidden,expand?visible:hidden],expand?220:180)
  if(!expand)fade.effect.updateTiming({fill:'forwards'})
  return anim
 }
@@ -111,15 +119,16 @@ function sidebar(locate=false,smooth=false){
  const rebuild=(flat&&!query)||prev!==tab||changed||docs!==renderedDocs
  visibleTab=tab;searching=!!query;renderedDocs=docs
  if(rebuild){
-  const a=docs.filter(d=>!query||d.md.toLowerCase().includes(query)||d.title.toLowerCase().includes(query)||d.date.includes(query))
+  if(prev!==tab&&tab===1)recentSnapshot=null
+  if(cur&&$('footer')&&(changed||prev!==tab))refreshFooter()
   const tabs=$('#tabs')
-  tabs.classList.toggle('memo',!!tab)
+  tabs.style.setProperty('--index',tab)
   if(!tabs.children.length)tabs.innerHTML=['日记','札记'].map((x,i)=>btn('tab:'+i,x)).join('')
   Array.from(tabs.children).forEach((b,i)=>{
    b.classList.toggle('chosen',i===tab);b.setAttribute('aria-pressed',i===tab)
   })
   if(query){
-   const hits=tab?sortedMemos().filter(d=>a.includes(d)):a.filter(d=>!d.tab)
+   const hits=sequence(tab).filter(d=>searchHit(d,query))
    results(hits,query,searchViews[tab])
    return
   }
@@ -127,7 +136,7 @@ function sidebar(locate=false,smooth=false){
    reconcile(list,rows(sortedMemos()));list.scrollTop=state.top
   }else{
   const groups=new Map()
-  for(const d of a)if(d.tab===tab){if(!groups.has(d.group))groups.set(d.group,[]);groups.get(d.group).push(d)}
+  for(const d of sequence(tab)){if(!groups.has(d.group))groups.set(d.group,[]);groups.get(d.group).push(d)}
   state.opened??=new Set([tab===cur.tab?cur.group:groups.keys().next().value])
   reconcile(list,[...groups].map(([k,v])=>'<details data-key="'+esc(k)+'" '+(state.opened.has(k)?'open':'')+'><summary>'+svg('ChevronDown',15)+esc(tab?k:k.replace('-',' 年 ')+' 月')+'<small>'+v.length+'</small></summary><div class="fold"><div>'+rows(v)+'</div></div></details>').join(''))
   list.scrollTop=state.top
@@ -143,8 +152,18 @@ function sidebar(locate=false,smooth=false){
 function head(){
  $('header').innerHTML=icon('side','PanelLeft','目录')+btn('locate',(cur.tab?'札记':'日记')+'　/　'+esc(cur.tab?cur.group:cur.group.replace('-',' 年 ')+' 月'),'crumb','定位当前文章')+'<div class="spacer"></div>'+icon('star','Bookmark',stars.includes(cur.path)?'取消收藏':'收藏',stars.includes(cur.path)?'marked':'')+icon('style','Aa','阅读设置')
 }
+function refreshFooter(){
+ const foot=$('footer')
+ if(!foot)return
+ const fresh=footerHTML(cur)
+ if(foot.outerHTML!==fresh)foot.outerHTML=fresh
+}
 function footerHTML(d){
- let group=d.tab&&order!=='group'&&order!=='recent'?sortedMemos():docs.filter(x=>d.tab?x.group===d.group:x.tab===0),i=group.indexOf(d)
+ const term=q.value.trim().toLowerCase()
+ const ordered=sequence(d.tab)
+ const group=term&&searchHit(d,term)?ordered.filter(x=>searchHit(x,term)):ordered
+ const i=group.findIndex(x=>x.path===d.path)
+ if(i<0)return '<footer></footer>'
  return '<footer>'+(i?btn('read:'+group[i-1].i,svg('ChevronLeft')+'<span>'+esc(group[i-1].title)+'</span>'):'<span></span>')+(group[i+1]?btn('read:'+group[i+1].i,'<span>'+esc(group[i+1].title)+'</span>'+svg('ChevronRight')):'')+'</footer>'
 }
 function read(d,keep=false,source){
@@ -163,17 +182,18 @@ function read(d,keep=false,source){
  document.title=d.title;if(!keep)head();sidebar(!keep,smooth)
  header.classList.remove('quiet')
  header.querySelectorAll('button').forEach(tip)
- let date=d.date?d.date.replace(/-(\d+)-(\d+)/,(_,m,day)=>' 年 '+Number(m)+' 月 '+Number(day)+' 日'):''
+ let date=displayDate(d)
  let weekday=d.date&&!d.tab?'星期'+'日一二三四五六'[new Date(d.date+'T12:00').getDay()]:''
  let count=d.body.match(/[\p{Script=Han}]|[a-z0-9]+/giu)?.length||0
  $('article').innerHTML='<h1>'+esc(d.title)+'</h1><div class="meta">'+[date,weekday,count+' 字'].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+'<div class="prose">'+renderBody(d.body)+'</div>'+footerHTML(d)
+ composeArticle(d.tab,!!term)
  if(term){
   findInArticle(term)
- }else restore(saved[d.path])
+ }else settleReading(saved[d.path])
  lastTop=main.scrollTop;hideNote()
  if(!keep&&!term&&!main.scrollTop){
   reveal($('h1'),0,0,false,180);reveal($('.meta'),0,0,false,180)
-  reveal($('.prose'),dir*20,direct?-6:0,false,200)
+  reveal($('.prose'),dir*20,direct?-6:0,false,220)
  }
  document.querySelectorAll('article a').forEach(a=>{
  let href=a.getAttribute('href')
@@ -181,9 +201,7 @@ function read(d,keep=false,source){
   a.onclick=e=>{e.preventDefault();jump(document.getElementById(href.slice(1)))};return
  }
  if(/^https?:/i.test(href)){a.target='_blank';a.rel='noreferrer';return}
- let u=new URL(href,'https://reader.invalid/'+d.path)
- a.onclick=e=>{e.preventDefault();let target=docs.find(x=>x.path===decodeURIComponent(u.pathname.slice(1)));if(target&&target!==cur)read(target);if(!target){tab=1;toggle(true);sidebar()}
- if(u.hash)[...document.querySelectorAll('article h2,article h3')].find(h=>h.textContent.replaceAll(' ','-').toLowerCase()===decodeURIComponent(u.hash.slice(1)).toLowerCase())?.scrollIntoView()}
+ resolveLink(a,d,href)
  })
 }
 function random(){
@@ -205,10 +223,13 @@ function fadePanel(rect,local){
  box.after(copy)
  copy.scrollTop=box.scrollTop
  outgoing=copy
- motion(copy,[{opacity:getComputedStyle(box).opacity},{opacity:0}],150).onfinish=()=>{copy.remove();if(outgoing===copy)outgoing=null}
+ motion(copy,[{opacity:getComputedStyle(box).opacity},{opacity:0}],120).onfinish=()=>{copy.remove();if(outgoing===copy)outgoing=null}
 }
 function dismissPanel(){
+ clearPanelTimers()
+ previewOnly=false
  if(!box.open)return
+ origin?.setAttribute('aria-expanded','false')
  outgoing?.remove()
  if(!reduced.matches)fadePanel(box.getBoundingClientRect(),false)
  box.close()
@@ -221,23 +242,29 @@ function dialog(title,html,dir=0){
  const cross=changing&&(box.dataset.panel==='style'||panel==='style')
  const grid=dir&&box.querySelector('.grid:not([inert])')
  outgoing?.remove()
- if(changing&&!reduced.matches)fadePanel(prev,!cross)
+ if(changing&&!previewOnly&&!reduced.matches)fadePanel(prev,!cross)
  box.getAnimations().forEach(a=>a.cancel())
  const focus=box.contains(document.activeElement)?document.activeElement.dataset.act:null
  box.innerHTML='<div class="panel-body">'+html+'</div>'
  box.dataset.panel=panel;box.scrollTop=0
- box.setAttribute('aria-label',title);if(!box.open)box.show();place()
+ box.setAttribute('aria-label',title)
+ // Hover must leave focus (including an active search field) untouched.
+ if(!box.open){
+  if(previewOnly)box.open=true
+  else box.show()
+ }
+ place()
  const rect=box.getBoundingClientRect()
  const compact=panel!=='stars'&&panel!=='recent'&&box.scrollHeight<360
- if(!prev||cross)reveal(box,0,-6,compact,cross?200:240)
+ if(!prev||cross)reveal(box,0,-6,compact,previewOnly?120:220)
  else {
-  if(changing||rect.height!==prev.height){
+  if(!previewOnly&&(changing||rect.height!==prev.height)){
    motion(box,[{height:prev.height+'px',transform:'translate('+(prev.left-rect.left)+'px,'+(prev.top-rect.top)+'px)',overflow:'hidden'},
     {height:rect.height+'px',transform:'none',overflow:'hidden'}],280)
   }
-  if(changing&&!reduced.matches){
+  if(changing&&!previewOnly&&!reduced.matches){
    const content=box.firstElementChild
-   motion(content,[{opacity:0,transform:'translateX('+offset+'px)',filter:compact?'blur(3px)':'none'},
+   motion(content,[{opacity:0,transform:'translateX('+offset+'px)',filter:compact&&!windowsUI?'blur(3px)':'none'},
     {opacity:1,transform:'none',filter:'none'}],220).effect.updateTiming({delay:60,fill:'backwards'})
   }
  }
@@ -247,7 +274,7 @@ function dialog(title,html,dir=0){
   const holder=document.createElement('div')
   holder.style.position='relative';next.replaceWith(holder);holder.append(grid,next)
   motion(grid,[{opacity:1},{opacity:0,transform:'translateX('+(-20*dir)+'px)'}],180).onfinish=()=>grid.remove()
-  reveal(next,20*dir,0,true,240)
+  reveal(next,20*dir,0,true,220)
  }
  if(focus&&!changing){
   const target=box.querySelector('[data-act="'+focus+'"]')||box.querySelector('.month button')||box.querySelector('button')
@@ -295,44 +322,63 @@ for(const name of ['wheel','touchstart','keydown'])main.addEventListener(name,()
 function toggle(force){holdParagraph();document.body.classList.toggle(mobile.matches?'show':'hide',force===undefined?undefined:mobile.matches?force:!force);syncSide()}
 function calendarStep(v){const dir=v>month?1:-1;month=v;calendar(dir)}
 function lookup(paths){return paths.map(p=>docs.find(d=>d.path===p)).filter(Boolean)}
-function action(act,source){
+function showCollection(){
+ const savedDocs=lookup(stars)
+ const featured=docs.filter(d=>d.featured&&!stars.includes(d.path))
+ const section=(name,items,empty)=>'<section class="collection"><h2>'+name+'<small>'+items.length+'</small></h2>'+
+  (items.length?rows(items):'<p>'+empty+'</p>')+'</section>'
+ dialog('收藏与精选',section('我的收藏',savedDocs,'点击文章顶部的书签即可收藏')+
+  section('精选文章',featured,'精选文章都已收进我的收藏'))
+}
+function action(act,source,hover=false){
  let [a,v]=act.split(':')
  if(panels.includes(a)){
   dismissHint()
-  if(box.open&&origin===source){dismissPanel();return}
+  clearPanelTimers()
+  if(box.open&&origin===source){
+   if(previewOnly&&!hover){previewOnly=false;return}
+   if(!hover)dismissPanel()
+   return
+  }
+  previewOnly=hover
   origin?.setAttribute('aria-expanded','false');origin=source
   source.setAttribute('aria-expanded','true');hideNote()
  }else if(box.open&&!box.contains(source))dismissPanel()
  if(['side','locate'].includes(a)&&body.classList.contains('immersive')){immersive(false);if(a==='side'){toggle(true);return}}
- const anchor=['theme','font'].includes(a)?position():null
+ const anchor=['theme','font','autoLeading'].includes(a)?position():null
  switch(a){
  case 'read':pool=[];read(docs.find(d=>d.i===+v),false,source);break
  case 'close':dismissPanel();break
  case 'side':toggle(mobile.matches?!document.body.classList.contains('show'):document.body.classList.contains('hide'));break
- case 'locate':q.value='';tab=cur.tab;toggle(true);sidebar(true,true);break
+ case 'locate':q.value='';clearMatches();tab=cur.tab;toggle(true);sidebar(true,true);break
  case 'tab':if(tab===+v)return;tab=+v;pool=[];sidebar();break
  case 'random':random();break
- case 'stars':dialog('精选',rows([...new Set([...lookup(stars),...docs.filter(d=>d.featured)])]));break
+ case 'stars':showCollection();break
  case 'recent':dialog('历史',rows(lookup(recent)));break
  case 'star':stars=stars.includes(cur.path)?stars.filter(p=>p!==cur.path):[cur.path,...stars];localStorage.paperStars=JSON.stringify(stars)
  const marked=source.classList.toggle('marked')
  source.setAttribute('aria-label',marked?'取消收藏':'收藏');tip(source)
- motion(source.firstElementChild,[{scale:1},{scale:1.13},{scale:1}],200);break
+ motion(source.firstElementChild,[{scale:1},{scale:1.13},{scale:1}],180);break
  case 'calendar':if(tab)sortPanel();else{month=cur.tab?docs.find(x=>!x.tab)?.group:cur.group;if(month)calendar();else dialog('日历',rows([]))}break
- case 'order':order=v;localStorage.memoOrder=v;dismissPanel();renderedDocs=null;sidebar();list.scrollTop=0;break
+ case 'order':
+  order=v;recentSnapshot=null;localStorage.memoOrder=v
+  dismissPanel();renderedDocs=null;sidebar();list.scrollTop=0
+  if(cur.tab)refreshFooter()
+  break
+ case 'clearSearch':q.value='';q.oninput();q.focus();break
  case 'nextMatch':stepMatch(1);break
  case 'previousMatch':stepMatch(-1);break
  case 'clearMatches':clearMatches();break
  case 'month':calendarStep(v);break
+ case 'autoLeading':prefs.autoLeading=!prefs.autoLeading;apply();settleReading(anchor);refreshSettings();break
  case 'theme':prefs.bg=0
- case 'font':prefs[a]=+v;apply();restore(anchor);refreshSettings();break
- case 'minus':case 'plus':if(!held)adjust('size',prefs.size+(a==='plus'?1:-1));break
+ case 'font':prefs[a]=+v;apply();settleReading(anchor);refreshSettings();break
  case 'preset':{const [,k,n]=act.split(':');adjust(k,+n,true);break}
  case 'style':settings();break
  case 'retry':sync()
  }
 }
-$('nav').innerHTML=[['random','Dices','随机'],['stars','Star','精选'],['calendar','CalendarDays','日历'],['recent','History','历史']].map(([a,n,t])=>btn(a,svg(n,18)+'<span>'+t+'</span>','',t).replace(/ title="[^"]*"/,'')).join('')
+$('nav').innerHTML=[['random','Dices','随机'],['stars','Star','精选'],['calendar','CalendarDays','日历'],['recent','History','历史']].map(([a,n,t])=>btn(a,svg(n,18)+'<span>'+t+'</span>','',a==='stars'?'收藏与精选':t).replace(/ title="[^"]*"/,'')).join('')
 $('#search').insertAdjacentHTML('afterbegin',svg('Search',16))
 q.oninput=()=>{clearMatches();sidebar()}
 box.onclick=e=>{if(e.target===box){let r=box.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismissPanel()}}
@@ -354,13 +400,12 @@ function updateIndex(next){
   lastTop=main.scrollTop
  }else{
   cur=current;sidebar()
-  const foot=$('footer'),html=footerHTML(cur)
-  if(foot.outerHTML!==html)foot.outerHTML=html
+  refreshFooter()
  }
  if(box.open){
   const y=box.scrollTop
   switch(box.dataset.panel){
-   case 'stars':dialog('精选',rows([...new Set([...lookup(stars),...docs.filter(d=>d.featured)])]));break
+   case 'stars':showCollection();break
    case 'recent':dialog('历史',rows(lookup(recent)));break
    case 'calendar':if(!tab&&month)calendar();break
   }
@@ -378,4 +423,8 @@ async function sync(){
  updateIndex(next);raw=s
  }catch(e){console.error(e);if(!cur)$('article').innerHTML=btn('retry','重新加载')}finally{syncing=false}
 }
-apply();document.addEventListener('DOMContentLoaded',sync);setInterval(()=>{if(!document.hidden)sync()},60000);document.onvisibilitychange=()=>{if(!document.hidden)sync()}
+preloadReader()
+apply()
+if(window.ResizeObserver)new ResizeObserver(fitLines).observe($('article'))
+else window.addEventListener('resize',fitLines)
+document.addEventListener('DOMContentLoaded',sync);setInterval(()=>{if(!document.hidden)sync()},60000);document.onvisibilitychange=()=>{if(!document.hidden)sync()}

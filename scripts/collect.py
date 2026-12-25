@@ -1,4 +1,4 @@
-"""Build the local reader index from entries/ and memos/."""
+"""Build the local reader index from entries/ and either memos/ or notes/."""
 import argparse
 import subprocess
 from datetime import datetime, timezone
@@ -24,15 +24,21 @@ from datetime import date
 from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("folder", type=Path, help="Directory containing entries/ or memos/")
+parser.add_argument("folder", type=Path, help="Directory containing entries/, memos/ or notes/")
 root = parser.parse_args().folder.resolve()
 items = []
 dates = set()
-for group in ("entries", "memos"):
+# Both note roots map to the same reader URLs. Never silently shadow a note.
+note_roots = [name for name in ("memos", "notes") if (root / name).is_dir()]
+if len(note_roots) > 1:
+    parser.error("Choose one note directory, memos/ or notes/, to avoid duplicate reader URLs.")
+for group in ["entries", *note_roots]:
     for path in sorted((root / group).rglob("*.md")):
         if not path.is_file() or root not in path.resolve().parents:
             continue
         rel = path.relative_to(root)
+        if group in note_roots and rel.parts[1:] == ("README.md",):
+            continue
         if group == "entries":
             try:
                 day = date.fromisoformat(path.stem).isoformat()
@@ -42,9 +48,9 @@ for group in ("entries", "memos"):
                 parser.error(f"Invalid or duplicate date at {rel}")
             dates.add(day)
         elif len(rel.parts) < 3:
-            parser.error(f"Place {rel} under memos/<topic>/")
+            parser.error(f"Place {rel} under {group}/<topic>/")
         items.append({"path": rel.as_posix(), "md": path.read_text(encoding="utf-8-sig")})
-        if group == "memos":
+        if group in note_roots:
             created = created_at(path)
             if created:
                 items[-1]["createdAt"] = created

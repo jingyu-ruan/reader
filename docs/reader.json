@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "name": "Reader / 纸间",
+  "runtime": "Buildless static HTML, CSS and ordered classic scripts. No runtime dependency installation.",
+  "start": ["AGENTS.md","docs/design.md","docs/verification.md"],
+  "commands": {"setup":"npm ci --ignore-scripts","verify":"npm run check","sample":"npm run preview"},
+  "areas": {
+    "appearance": {"files":["dist/style.css","dist/sand.css","dist/app.js"],"symbols":["--ui","themes","windowsUI"],"manual":"Windows 100% and 125%, light/dark, Inter tabular dates"},
+    "typography": {"files":["dist/typography.js","dist/style.css","dist/font-license.txt"],"symbols":["fitLines","setType","keepPhrases"],"manual":"CJK fallback, font swap, anchors and inline code"},
+    "settings": {"files":["dist/controls.js","dist/app.js","dist/style.css"],"symbols":["specs","refreshSettings","adjust"],"manual":"Switch fonts rapidly, drag, preset, number input, keyboard"},
+    "hover": {"files":["dist/controls.js","dist/reading.js","dist/app.js"],"symbols":["hoverPanel","approachesPanel","place","dialog"],"manual":"Diagonal transit, adjacent switch, touch, Escape and reduced motion"},
+    "search": {"files":["dist/reading.js","dist/navigation.js","dist/app.js"],"symbols":["searchFields","results","findInArticle"],"manual":"Dates, URL, cross-category empty state and IME"},
+    "navigation": {"files":["dist/navigation.js","dist/app.js"],"symbols":["sequence","footerHTML","resolveLink","showCollection"],"manual":"Back, recent sort, directory links, favorites"},
+    "data": {"files":["scripts/collect.py","dist/example.json","dist/app.js"],"symbols":["created_at","parse","sync"],"manual":"Use temporary public fixtures only"}
+  },
+  "contract": {
+    "radii":{"xs":4,"sm":8,"md":10,"lg":12,"xl":16},
+    "motionMs":[120,180,220,280],
+    "hoverMs":{"open":260,"leave":220,"diagonal":95},
+    "hitPx":[32,44],
+    "controlStops":31,
+    "fields":{
+      "size":[12,26,1,[14,18,22,26]],
+      "weight":[300,600,1,[300,400,500,600]],
+      "leading":[1.5,2.3,0.01,[1.5,1.75,1.95,2.3]],
+      "measure":[28,46,1,[28,34,39,46]]
+    },
+    "leadingSamples":[[20,1.72],[25,1.76],[32,1.8],[39,1.85],[44,1.9]],
+    "bookOffset":0.02,
+    "styles":["清爽","书卷"]
+  },
+  "privacy":"Public fixtures only. Never include article indexes, local notes, deployment state or credentials."
+}

@@ -17,7 +17,8 @@ function place(){
  const x=rect&&rect.right>0&&!origin.closest('[inert]')?(right?rect.right-box.offsetWidth:rect.left):12
  const y=rect&&rect.right>0&&!origin.closest('[inert]')?Math.max(8,rect.bottom+6):60
  box.style.left=Math.max(8,Math.min(innerWidth-box.offsetWidth-8,x))+'px'
- box.style.maxHeight=Math.max(100,Math.min(innerHeight*.75,innerHeight-y-10))+'px'
+ const limit=box.dataset.panel==='style'?innerHeight:innerHeight*.75
+ box.style.maxHeight=Math.max(100,Math.min(limit,innerHeight-y-10))+'px'
  box.style.top=y+'px'
 }
 new ResizeObserver(place).observe(box)
@@ -76,15 +77,46 @@ function highlight(root,term){
   if(start)node.replaceWith(...parts,value.slice(start))
  }
 }
+function displayDate(d){
+ return d.date?d.date.replace(/-(\d+)-(\d+)/,(_,m,day)=>' 年 '+Number(m)+' 月 '+Number(day)+' 日'):''
+}
+// Index the same visible text units used by the highlighter. Never search Markdown syntax.
+const searchCache=new WeakMap()
+function searchFields(d){
+ if(searchCache.has(d))return searchCache.get(d)
+ const fields=[]
+ function add(kind,text){if(text.trim())fields.push({kind,text,normalized:text.toLowerCase()})}
+ add('标题',d.title);add('日期',displayDate(d));add('日期',d.date)
+ const fragment=document.createElement('div')
+ fragment.innerHTML=renderBody(d.body)
+ const walker=document.createTreeWalker(fragment,NodeFilter.SHOW_TEXT)
+ while(walker.nextNode())add('正文',walker.currentNode.data)
+ for(const a of fragment.querySelectorAll('a[href]')){
+  const href=a.getAttribute('href')
+  if(/^https?:/i.test(href))add('链接',href)
+ }
+ searchCache.set(d,fields)
+ return fields
+}
+function searchHit(d,term){return searchFields(d).find(f=>f.normalized.includes(term))}
 function results(a,term,view){
  const fragment=document.createElement("div")
- fragment.innerHTML=a.map(d=>{
-  const text=d.body.replace(/\s+/g,' '),i=text.toLowerCase().indexOf(term)
-  const snippet=i<0?'':(i>15?'…':'')+text.slice(Math.max(0,i-15),i+term.length+32)+(i+term.length+32<text.length?'…':'')
-  return btn('read:'+d.i,'<span>'+esc(d.title)+'</span>'+(snippet?'<small>'+esc(snippet)+'</small>':''),'row result')
- }).join('')||rows([])
- highlight(fragment,term)
- const selected=Array.from(fragment.children).find(b=>b.dataset.act===view?.key)||fragment.querySelector('.result')
+ if(!a.length){
+  const other=docs.filter(d=>d.tab!==tab&&searchHit(d,term)).length
+  const name=tab?'日记':'札记'
+  const label=other?'查看'+name+'中的 '+other+' 条结果':'清除搜索'
+  fragment.innerHTML='<div class="empty no-hits" role="status">'+(other?(tab?'札记':'日记')+'中':'')+
+   '未找到 <mark>'+esc(q.value.trim())+'</mark>'+btn(other?'tab:'+(1-tab):'clearSearch',label)+'</div>'
+ }else{
+  fragment.innerHTML=a.map(d=>{
+   const hit=searchHit(d,term),i=hit.normalized.indexOf(term)
+   const excerpt=(i>15?'…':'')+hit.text.slice(Math.max(0,i-15),i+term.length+32)+(i+term.length+32<hit.text.length?'…':'')
+   const description=hit.kind==='标题'?'':'<small>'+(hit.kind==='正文'?'':hit.kind+' · ')+esc(excerpt)+'</small>'
+   return btn('read:'+d.i,'<span>'+esc(d.title)+'</span>'+description,'row result')
+  }).join('')
+  highlight(fragment,term)
+ }
+ const selected=Array.from(fragment.children).find(b=>b.dataset.act&&b.dataset.act===view?.key)||fragment.querySelector('.result')
  selected?.classList.add('picked')
  reconcile(list,fragment.innerHTML)
  resultIndex=Math.max(0,[...fragment.children].indexOf(selected))

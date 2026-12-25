@@ -1,0 +1,1 @@
+Follow [AGENTS.md](../AGENTS.md) for Reader changes. Run `npm run --silent context` for a task map and `npm run check` after setup. Use only the public example data. Check [design decisions](../docs/design.md) and [verification](../docs/verification.md) before changing behavior.

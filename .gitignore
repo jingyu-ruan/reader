@@ -7,3 +7,8 @@ private/
 .DS_Store
 __pycache__/
 articles.json.tmp
+
+# Local notes, hosting state and optional test dependencies
+notes/
+.openai/
+node_modules/

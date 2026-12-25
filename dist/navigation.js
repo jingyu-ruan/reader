@@ -24,8 +24,21 @@ window.addEventListener('hashchange',()=>{
 const orders={group:'主题',created:'创建时间',title:'标题',recent:'最近阅读'}
 let order=localStorage.memoOrder||'group'
 if(!Object.hasOwn(orders,order))order='group'
+// Freeze MRU order for this visit so reading the next note never reorders the queue.
+let recentSnapshot=null
+function sequence(kind){
+ if(!kind)return docs.filter(d=>!d.tab)
+ if(order!=='group')return sortedMemos()
+ const groups=new Map()
+ for(const d of docs)if(d.tab){
+  if(!groups.has(d.group))groups.set(d.group,[])
+  groups.get(d.group).push(d)
+ }
+ return [...groups.values()].flat()
+}
 function sortedMemos(){
- const rank=new Map(recent.map((path,i)=>[path,i]))
+ if(order==='recent'&&!recentSnapshot)recentSnapshot=recent.slice()
+ const rank=new Map((recentSnapshot||recent).map((path,i)=>[path,i]))
  const title=(a,b)=>a.title.localeCompare(b.title,'zh-CN',{numeric:true})
  return docs.filter(x=>x.tab).sort((a,b)=>{
   if(order==='recent')return ((rank.get(a.path)??Infinity)-(rank.get(b.path)??Infinity))||title(a,b)
@@ -73,10 +86,23 @@ function clearMatches(){
   const p=m.parentNode
   m.replaceWith(m.textContent);p?.normalize()
  }
+ document.querySelectorAll('article .matched-url').forEach(n=>n.remove())
  matches=[];cursor=-1;finder.hidden=true
 }
 function findInArticle(term){
+ for(const a of document.querySelectorAll('.prose a[href]')){
+  const href=a.getAttribute('href')
+  if(!/^https?:/i.test(href)||!href.toLowerCase().includes(term)||a.textContent.toLowerCase().includes(term))continue
+  const url=document.createElement('span')
+  url.className='matched-url';url.textContent='链接 · '+href
+  a.after(url)
+ }
  for(const node of document.querySelectorAll('article > h1, article > .meta, article > .prose'))highlight(node,term)
+ const date=$('.meta > span')
+ if(cur.date.includes(term)&&date&&!date.querySelector('mark')){
+  const m=document.createElement('mark')
+  m.textContent=date.textContent;date.replaceChildren(m)
+ }
  matches=Array.from(document.querySelectorAll('article mark'))
  if(!matches.length)return
  finder.hidden=false
@@ -134,5 +160,45 @@ box.addEventListener('click',e=>{
  const b=e.target.closest('.ticks button')
  if(!b)return
  const number=b.closest('.field').querySelector('[type=number]')
- motion(number,[{backgroundColor:'var(--tint)'},{backgroundColor:'transparent'}],420)
+ motion(number,[{backgroundColor:'var(--tint)'},{backgroundColor:'transparent'}],180)
 })
+
+function resolveLink(a,d,href){
+ const url=new URL(href,'https://reader.invalid/'+d.path)
+ let path,hash
+ try{
+  path=decodeURIComponent(url.pathname.slice(1))
+  hash=decodeURIComponent(url.hash.slice(1)).toLowerCase()
+ }catch{a.onclick=missingLink;return}
+ if(/^\.agents\/skills\/[\w-]+\/SKILL\.md$/.test(path)){
+  const repo=document.documentElement.dataset.contentRepo
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo||'')){a.onclick=missingLink;return}
+  a.href='https://github.com/'+repo+'/blob/main/'+path
+  a.target='_blank';a.rel='noreferrer';return
+ }
+ a.onclick=e=>{
+  e.preventDefault()
+  if(/^(notes|memos)\/README\.md$/.test(path)||path==='entries/'){
+   q.value='';clearMatches();tab=Number(/^(notes|memos)\/README\.md$/.test(path))
+   pool=[];immersive(false);toggle(true);sidebar(true);return
+  }
+  const target=docs.find(x=>x.path===path)
+  if(!target)return missingLink(e)
+  if(target.path!==cur.path)read(target)
+  if(!hash)return
+  const section=[...document.querySelectorAll('article h2,article h3')].find(h=>h.textContent.replaceAll(' ','-').toLowerCase()===hash)
+  if(section)section.scrollIntoView()
+  else missingLink(e)
+ }
+}
+let missingTimer
+function missingLink(e){
+ e.preventDefault()
+ let notice=$('#missingLink')
+ if(!notice){
+  notice=document.createElement('div');notice.id='missingLink'
+  notice.setAttribute('role','status');body.append(notice)
+ }
+ notice.textContent='暂时找不到链接的目标';notice.hidden=false
+ clearTimeout(missingTimer);missingTimer=setTimeout(()=>notice.hidden=true,2400)
+}

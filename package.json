@@ -1,0 +1,13 @@
+{
+  "name": "reader",
+  "private": true,
+  "description": "Offline-first Chinese Markdown reader. Tooling only, no runtime packages.",
+  "scripts": {
+    "check": "node scripts/verify.cjs && node scripts/check-reader.cjs",
+    "test": "npm run check",
+    "context": "node scripts/context.cjs",
+    "preview": "python3 scripts/preview.py"
+  },
+  "devDependencies": {"jsdom": "26.1.0"},
+  "engines": {"node": ">=20"}
+}
