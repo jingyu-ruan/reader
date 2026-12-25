@@ -63,7 +63,7 @@ dialog::backdrop{background:#19171226}
 aside{position:fixed;z-index:5;width:min(320px,86vw)}
 body{--bar-control:40px}
 header{min-height:56px;padding:0 10px}
-article{width:calc(100% - 42px);margin-top:26px}
+article{width:min(var(--measure),calc(100% - 42px));margin-top:26px}
 kbd,.icon:hover:after{display:none}
 input{font-size:1rem}
 .meta{gap:10px;margin-bottom:26px}
