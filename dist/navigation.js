@@ -44,14 +44,23 @@ function contextButton(){
  b.setAttribute('aria-label',label)
  b.innerHTML=(tab?'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3 6h12M3 12h8M3 18h4M18 6v14m-4-4 4 4 4-4"/></svg>':svg('CalendarDays',18))+'<span>'+label+'</span>'
 }
+let locateRequest=0
 function centerRow(active,smooth){
+ const request=++locateRequest
  const d=active.closest('details')
- if(d){
-  d.querySelector('.fold').getAnimations().forEach(a=>a.cancel())
-  d.classList.remove('closing');d.open=true;states[tab].opened.add(d.dataset.key)
+ function locate(){
+  if(request!==locateRequest||!active.isConnected||!active.classList.contains('active'))return
+  const row=active.getBoundingClientRect(), bounds=list.getBoundingClientRect()
+  if(row.top>=bounds.top&&row.bottom<=bounds.bottom)return
+  const top=row.top-bounds.top+list.scrollTop-(list.clientHeight-row.height)/2
+  list.scrollTo({top,behavior:smooth&&!reduced.matches?'smooth':'instant'})
  }
- const top=active.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop-(list.clientHeight-active.offsetHeight)/2
- list.scrollTo({top,behavior:smooth&&!reduced.matches?'smooth':'instant'})
+ // Measure after the fold settles so scrolling isn't clamped by its old height.
+ if(d){
+  const opening=!d.open||d.classList.contains('closing')?setFold(d,true):d.querySelector('.fold').getAnimations()[0]
+  if(opening){opening.finished.then(locate,()=>{});return}
+ }
+ locate()
 }
 
 const finder=document.createElement('div')

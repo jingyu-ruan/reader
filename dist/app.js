@@ -54,19 +54,30 @@ list.onclick=e=>{
  const summary=e.target.closest('summary')
  if(!summary)return
  e.preventDefault()
- const d=summary.parentNode,fold=summary.nextElementSibling
- const expand=!d.open||d.classList.contains('closing')
+ const d=summary.parentNode
+ setFold(d,!d.open||d.classList.contains('closing'))
+}
+function setFold(d,expand){
+ const fold=d.querySelector('.fold'), content=fold.firstElementChild
  const from=fold.getBoundingClientRect().height
- fold.getAnimations().forEach(a=>a.cancel())
+ const wasOpen=d.open, style=getComputedStyle(content)
+ const start=wasOpen?{opacity:style.opacity,transform:style.transform,filter:style.filter}:null
+ fold.getAnimations({subtree:true}).forEach(a=>a.cancel())
  d.open=true
  d.classList.toggle('closing',!expand)
+ fold.inert=!expand
  const opened=states[tab].opened
  if(expand)opened.add(d.dataset.key);else opened.delete(d.dataset.key)
- const to=expand?fold.scrollHeight:0
- const anim=motion(fold,[{height:from+'px'},{height:to+'px'}],280)
+ const height=fold.scrollHeight
+ const hidden={opacity:0,transform:'translateY(-6px)',filter:height<360?'blur(3px)':'none'}
+ const visible={opacity:1,transform:'none',filter:'none'}
+ const anim=motion(fold,[{height:from+'px'},{height:(expand?height:0)+'px'}],280)
  const finish=()=>{d.open=expand;d.classList.remove('closing')}
- if(anim)anim.onfinish=finish;else finish()
- if(expand)reveal(fold.firstElementChild,0,-6,to<360,240)
+ if(!anim){finish();return}
+ anim.onfinish=finish
+ const fade=motion(content,[start||hidden,expand?visible:hidden],expand?240:160)
+ if(!expand)fade.effect.updateTiming({fill:'forwards'})
+ return anim
 }
 function sidebar(locate=false,smooth=false){
  contextButton()
@@ -149,20 +160,47 @@ function random(){
  if(!pool.length)pool=docs.filter(d=>d.tab===tab&&d!==cur)
  read(pool.splice(Math.floor(Math.random()*pool.length),1)[0]||docs[0])
 }
+// A fading snapshot never receives focus, pointer events or live updates.
+let outgoing
+function fadePanel(rect,local){
+ const copy=box.cloneNode(true)
+ copy.removeAttribute('id')
+ copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'))
+ copy.inert=true
+ copy.setAttribute('aria-hidden','true')
+ Object.assign(copy.style,{pointerEvents:'none',left:rect.left+'px',top:rect.top+'px',
+  width:rect.width+'px',height:rect.height+'px',overflow:'hidden'})
+ if(local)Object.assign(copy.style,{background:'transparent',borderColor:'transparent',boxShadow:'none'})
+ box.after(copy)
+ copy.scrollTop=box.scrollTop
+ outgoing=copy
+ motion(copy,[{opacity:getComputedStyle(box).opacity},{opacity:0}],150).onfinish=()=>{copy.remove();if(outgoing===copy)outgoing=null}
+}
 function dialog(title,html,dir=0){
- const prev=box.open?box.getBoundingClientRect():null, old=prev?.height
+ const prev=box.open?box.getBoundingClientRect():null
  const changing=prev&&box.getAttribute('aria-label')!==title
+ const panel=origin?.dataset.act||''
+ const cross=changing&&(box.dataset.panel==='style'||panel==='style')
  const grid=dir&&box.querySelector('.grid:not([inert])')
+ outgoing?.remove()
+ if(changing&&!reduced.matches)fadePanel(prev,!cross)
  box.getAnimations().forEach(a=>a.cancel())
- let focus=box.contains(document.activeElement)?document.activeElement.dataset.act:null
- box.innerHTML=html;box.dataset.panel=origin?.dataset.act||'';box.scrollTop=0
+ const focus=box.contains(document.activeElement)?document.activeElement.dataset.act:null
+ box.innerHTML='<div class="panel-body">'+html+'</div>'
+ box.dataset.panel=panel;box.scrollTop=0
  box.setAttribute('aria-label',title);if(!box.open)box.show();place()
- if(!old)reveal(box,0,-6,true,240)
+ const rect=box.getBoundingClientRect()
+ const compact=panel!=='stars'&&panel!=='recent'&&box.scrollHeight<360
+ if(!prev||cross)reveal(box,0,-6,compact,cross?200:240)
  else {
-  const height=box.getBoundingClientRect().height
-  if(changing||height!==old){
-   const rect=box.getBoundingClientRect()
-   motion(box,[{height:old+'px',transform:'translate('+(prev.left-rect.left)+'px,'+(prev.top-rect.top)+'px)',overflow:'hidden'},{height:height+'px',transform:'none',overflow:'hidden'}],280)
+  if(changing||rect.height!==prev.height){
+   motion(box,[{height:prev.height+'px',transform:'translate('+(prev.left-rect.left)+'px,'+(prev.top-rect.top)+'px)',overflow:'hidden'},
+    {height:rect.height+'px',transform:'none',overflow:'hidden'}],280)
+  }
+  if(changing&&!reduced.matches){
+   const content=box.firstElementChild
+   motion(content,[{opacity:0,transform:'translateY(-6px)',filter:compact?'blur(3px)':'none'},
+    {opacity:1,transform:'none',filter:'none'}],220).effect.updateTiming({delay:60,fill:'backwards'})
   }
  }
  if(grid&&!reduced.matches){
@@ -233,7 +271,7 @@ function action(act,source){
  case 'read':pool=[];read(docs[v],false,source);break
  case 'close':box.close();break
  case 'side':toggle(mobile.matches?!document.body.classList.contains('show'):document.body.classList.contains('hide'));break
- case 'locate':q.value='';tab=cur.tab;toggle(true);sidebar(true);break
+ case 'locate':q.value='';tab=cur.tab;toggle(true);sidebar(true,true);break
  case 'tab':if(tab===+v&&!q.value)return;tab=+v;pool=[];q.value='';sidebar();break
  case 'random':random();break
  case 'stars':dialog('精选',rows([...new Set([...lookup(stars),...docs.filter(d=>d.featured)])]));break
