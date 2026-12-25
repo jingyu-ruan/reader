@@ -76,14 +76,24 @@ function highlight(root,term){
   if(start)node.replaceWith(...parts,value.slice(start))
  }
 }
-function results(a,term){
- resultIndex=0
- list.innerHTML=a.map(d=>{
+function results(a,term,view){
+ const fragment=document.createElement("div")
+ fragment.innerHTML=a.map(d=>{
   const text=d.body.replace(/\s+/g,' '),i=text.toLowerCase().indexOf(term)
   const snippet=i<0?'':(i>15?'…':'')+text.slice(Math.max(0,i-15),i+term.length+32)+(i+term.length+32<text.length?'…':'')
   return btn('read:'+d.i,'<span>'+esc(d.title)+'</span>'+(snippet?'<small>'+esc(snippet)+'</small>':''),'row result')
  }).join('')||rows([])
- highlight(list,term);selectResult(0)
+ highlight(fragment,term)
+ const selected=Array.from(fragment.children).find(b=>b.dataset.act===view?.key)||fragment.querySelector('.result')
+ selected?.classList.add('picked')
+ reconcile(list,fragment.innerHTML)
+ resultIndex=Math.max(0,[...fragment.children].indexOf(selected))
+ list.scrollTop=view?.top||0
+}
+function pickResult(row){
+ list.querySelector('.picked')?.classList.remove('picked')
+ resultIndex=[...list.children].indexOf(row)
+ row.classList.add('picked')
 }
 function selectResult(delta){
  const all=list.querySelectorAll('.result')
@@ -99,11 +109,16 @@ function position(){
  const i=Array.prototype.findIndex.call(nodes,n=>n.getBoundingClientRect().bottom>header.offsetHeight)
  if(i<0)return null
  const r=nodes[i].getBoundingClientRect()
- return [i,(header.offsetHeight-r.top)/Math.max(1,r.height)]
+ return [i,(header.offsetHeight-r.top)/Math.max(1,r.height),nodes[i].textContent.slice(0,96)]
 }
 function restore(p){
  if(!p)return
- const n=$('.prose')?.children[p[0]]
+ const nodes=Array.from($('.prose')?.children||[])
+ let n=nodes[Math.min(p[0],nodes.length-1)]
+ if(p[2]&&n?.textContent.slice(0,96)!==p[2]){
+  const same=nodes.filter(el=>el.textContent.slice(0,96)===p[2])
+  n=same.sort((a,b)=>Math.abs(nodes.indexOf(a)-p[0])-Math.abs(nodes.indexOf(b)-p[0]))[0]||n
+ }
  if(n){const r=n.getBoundingClientRect();main.scrollTop+=r.top+p[1]*r.height-header.offsetHeight}
 }
 let saveTimer,lastTop=0
@@ -157,17 +172,18 @@ document.onkeydown=e=>{
  const key=e.key.toLowerCase()
  if(e.ctrlKey||e.metaKey){
   if(key==='k'||e.code==='Backslash'){
-   e.preventDefault();box.close();immersive(false)
+   e.preventDefault();dismissPanel();immersive(false)
    if(key==='k'){toggle(true);q.focus();q.select()}else toggle()
   }
   return
  }
  if(key==='escape'&&note.matches(':not([hidden])')){hideNote();return}
  if(e.target.matches('[data-number]'))return
- if(box.open&&key==='escape'){e.preventDefault();box.close();origin?.focus({preventScroll:true});return}
+ if(box.open&&key==='escape'){e.preventDefault();dismissPanel();origin?.focus({preventScroll:true});return}
  if(box.open&&e.target.matches('input')&&key!=='escape')return
- if(box.open&&['f','[',']'].includes(key))box.close()
+ if(box.open&&['f','[',']'].includes(key))dismissPanel()
  if(key==='escape'){
+  if(e.target===q&&q.value){e.preventDefault();clearMatches();q.value='';sidebar();return}
   if(matches.length)clearMatches()
   else if(q.value){q.value='';sidebar();q.blur()}
   else if(e.target===q)q.blur()
