@@ -12,15 +12,14 @@ function field(k){
  const [label,min,max,step,points]=specs[k]
  const val=prefs[k]
  const input='<input type="number" inputmode="'+(step<1?'decimal':'numeric')+'" aria-label="'+label+'" data-number="'+k+'" step="'+step+'" min="'+min+'" max="'+max+'" value="'+val+'">'
- const reset=btn('default:'+k,svg('RotateCcw',13),'undo','恢复默认'+label)
- const track=points?'<div class="track"><input aria-label="'+label+'滑块" type="range" data-range="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><div class="ticks">'+points.map(n=>btn('preset:'+k+':'+n,'',n===defaults[k]?'standard':'',label+' '+n).replace('<button','<button style="left:'+100*(n-min)/(max-min)+'%"')).join('')+'</div></div>':''
- return '<div data-field="'+k+'" class="field"><span>'+label+'</span>'+reset+(points?track+input:'<div class="stepper">'+icon('minus','Minus','缩小')+input+icon('plus','Plus','放大')+'</div>')+'</div>'
+ const track=points?'<div class="track"><input aria-label="'+label+'滑块" type="range" data-range="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><div class="ticks">'+points.map(n=>btn('preset:'+k+':'+n,'','',label+' '+n).replace('<button','<button style="left:'+100*(n-min)/(max-min)+'%"')).join('')+'</div></div>':''
+ return '<div data-field="'+k+'" class="field"><span>'+label+'</span>'+(points?track+input:'<div class="stepper">'+icon('minus','Minus','缩小')+input+icon('plus','Plus','放大')+'</div>')+'</div>'
 }
 function settings(){
  const colors=themes.map((t,i)=>btn('theme:'+i,'<i style="background:linear-gradient(135deg,'+t[1]+' 50%,'+t[5]+' 50%)"></i>','palette '+(prefs.theme===i?'chosen':''),t[0])).join('')
  const type=['黑体','宋体','楷体'].map((x,i)=>btn('font:'+i,x,prefs.font===i?'chosen':'')).join('')
  const keys=['size',prefs.font===2?'kaiWeight':'weight','leading','measure']
- dialog('阅读设置','<section class="controls"><div class="colors">'+colors+'</div><div class="opts">'+type+'</div>'+keys.map(field).join('')+'<div class="end">'+btn('reset',svg('RotateCcw',14)+'恢复默认')+'</div></section>')
+ dialog('阅读设置','<section class="controls"><div class="colors">'+colors+'</div><div class="opts">'+type+'</div>'+keys.map(field).join('')+'</section>')
  refreshSettings()
 }
 function refreshSettings(){
@@ -44,7 +43,6 @@ function paint(k){
  const range=row.querySelector('[type=range]')
  const number=row.querySelector('[type=number]')
  if(number!==document.activeElement)number.value=val
- row.querySelector('.undo').disabled=val===defaults[k]
  if(!range)return
  range.value=val
  range.style.setProperty('--fill',100*(val-range.min)/(range.max-range.min)+'%')
@@ -99,11 +97,6 @@ box.onkeydown=e=>{
  e.stopPropagation()
  if(e.key==='Escape'){e.preventDefault();t.value=t.dataset.before;t.blur()}
  if(e.key==='Enter'){e.preventDefault();t.blur()}
-}
-box.ondblclick=e=>{
- const k=e.target.dataset.range
- if(k)adjust(k,defaults[k])
- if(e.target.dataset.number==='size'){e.target.value=defaults.size;adjust('size',defaults.size);e.target.select()}
 }
 let held=false,waitPress,repeatPress
 box.onpointerdown=e=>{

@@ -10,8 +10,8 @@ const themes=[
  ['浅绿与深绿','#f3f7f0','#e6ede3','#253b31','#596d60','#36654e','#fcfffa'],
  ['黑色与金色','#202223','#191b1c','#e1dfd8','#adaea9','#e2bb76','#303334']]
 const fonts=['ReaderSans,var(--ui)','ReaderSerif,var(--song)','ReaderKai,KaiTi,STKaiti,"Kaiti SC","楷体",FangSong,var(--song)']
-const defaults={theme:0,size:18,font:0,bg:0,leading:1.95,measure:39,weight:400,kaiWeight:400}
-let prefs={...defaults,...JSON.parse(localStorage.paperPrefs||'{}')}, recent=JSON.parse(localStorage.paperRecent||'[]'), stars=JSON.parse(localStorage.paperStars||'[]')
+const initialPrefs={theme:0,size:18,font:0,bg:0,leading:1.95,measure:39,weight:400,kaiWeight:400}
+let prefs={...initialPrefs,...JSON.parse(localStorage.paperPrefs||'{}')}, recent=JSON.parse(localStorage.paperRecent||'[]'), stars=JSON.parse(localStorage.paperStars||'[]')
 let docs=[],cur,tab=0,month,raw='',pool=[]
 const mobile=matchMedia('(max-width:760px)')
 const md=markdownit({html:false,typographer:false})
@@ -228,7 +228,7 @@ function action(act,source){
   source.setAttribute('aria-expanded','true');hideNote()
  }else if(box.open&&!box.contains(source))box.close()
  if(['side','locate'].includes(a)&&body.classList.contains('immersive')){immersive(false);if(a==='side'){toggle(true);return}}
- const anchor=['theme','font','reset'].includes(a)?position():null
+ const anchor=['theme','font'].includes(a)?position():null
  switch(a){
  case 'read':pool=[];read(docs[v],false,source);break
  case 'close':box.close();break
@@ -250,10 +250,8 @@ function action(act,source){
  case 'month':calendarStep(v);break
  case 'theme':prefs.bg=0
  case 'font':prefs[a]=+v;apply();restore(anchor);refreshSettings();break
- case 'reset':prefs={...defaults};apply();restore(anchor);refreshSettings();break
  case 'minus':case 'plus':if(!held)adjust('size',prefs.size+(a==='plus'?1:-1));break
  case 'preset':{const [,k,n]=act.split(':');adjust(k,+n,true);break}
- case 'default':adjust(v,defaults[v],true);break
  case 'style':settings();break
  case 'retry':sync()
  }

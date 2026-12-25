@@ -198,7 +198,7 @@ dialog .row:last-child{margin:0}
 .grid small:nth-child(-n+7){opacity:1;font-size:12px}
 .grid .today{box-shadow:inset 0 0 0 1px var(--gold);opacity:1}
 .grid .chosen{background:var(--gold);color:var(--white)}
-.colors,.end,.stepper,.field{display:flex;align-items:center}
+.colors,.stepper,.field{display:flex;align-items:center}
 .colors{justify-content:space-around;margin:1px 0 15px}
 .opts{background:var(--tint);padding:3px;gap:2px;border-radius:11px;margin:0 0 10px}
 .opts button{font-size:16px;border:0;outline:none;padding:5px 0;font-weight:400}
@@ -208,9 +208,6 @@ dialog .row:last-child{margin:0}
 .opts button:last-child{font-family:ReaderKai,KaiTi,serif}
 .field{min-height:49px;gap:4px;font-size:14px}
 .field>span{white-space:nowrap}
-.undo{width:22px;height:26px;padding:0;color:var(--mute);opacity:0;flex:none}
-.undo:disabled{visibility:hidden}
-.field:hover .undo,.field:focus-within .undo{opacity:1}
 .stepper{margin-left:auto;gap:3px}
 .stepper .icon{width:32px;height:32px;touch-action:none;user-select:none}
 .stepper svg{width:16px}
@@ -220,16 +217,12 @@ dialog .row:last-child{margin:0}
 .field input:focus-visible{outline:1px solid var(--gold)!important}
 .ticks button{position:absolute;transform:translateX(-50%);padding:0;width:25px;height:19px;top:-2px}
 .ticks button:after{content:"";width:5px;height:5px;border-radius:50%;background:var(--mute);opacity:.42}
-.ticks .standard:after{opacity:1}
 .ticks .current:after{opacity:1;background:var(--gold);box-shadow:0 0 0 2px var(--white),0 0 0 3px var(--gold)}
-.end{border-top:1px solid var(--line);justify-content:center;margin-top:10px;padding-top:6px}
-.end button{font-size:13px;color:var(--mute);gap:6px}
 #previewNote{padding:14px 16px;font:14px/1.75 var(--ui);width:min(360px,calc(100vw - 20px));max-height:42dvh;overflow:auto;overscroll-behavior:contain}
 #previewNote button{margin:6px 0 0 auto;color:var(--gold);font-size:13px;padding:3px 5px}
 @media(max-width:760px),(hover:none),(pointer:coarse){
  nav{gap:0}
  nav button{width:25%;height:44px}
- .field .undo{opacity:.85}
  .field input[type=number]{font-size:16px}
 }
 @media(max-width:305px){.grid>*{width:28px;height:28px;min-height:28px}}
@@ -252,7 +245,6 @@ dialog[data-panel=style]{padding:20px;width:min(336px,calc(100vw - 16px));backgr
 .controls .field{gap:5px;min-height:36px}
 .field[data-field=size]{margin-bottom:6px}
 .stepper{background:var(--tint);border-radius:10px;padding:2px;gap:0}
-.controls .end{margin:2px 0 -8px;padding-top:10px}
 .track{flex:1;position:relative;margin:0 5px;height:42px}
 .track input{appearance:none;width:100%;height:26px;margin:0;cursor:pointer;display:block;touch-action:none}
 .track input::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--gold) var(--fill),var(--line) var(--fill));height:4px;border-radius:6px}
