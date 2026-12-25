@@ -1,0 +1,8 @@
+# Private reading material and local settings
+articles.json
+entries/
+memos/
+private/
+.env*
+.DS_Store
+__pycache__/
