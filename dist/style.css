@@ -368,8 +368,3 @@ footer button:last-child:hover svg{transform:translateX(3px)}
 
 /* 麦浪 */
 ::selection{background:#ebdba9;color:#302c22;text-shadow:none}
-article > .prose:not(:empty)::after{
- content:"";display:block;width:12px;height:12px;margin:1.8em auto 0;
- background:url("mailang-20.svg") center / contain no-repeat;
- pointer-events:none;break-before:avoid
-}
