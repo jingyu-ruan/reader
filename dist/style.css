@@ -176,12 +176,23 @@ dialog::backdrop{background:transparent}
 .prose strong{font-weight:bolder}
 #search{background:color-mix(in srgb,var(--ink) 2.5%,transparent)}
 #search:focus-within{background:var(--white);border-color:var(--line)}
-nav{position:relative;display:flex;justify-content:center;gap:calc(var(--icon-pitch) - 36px);margin:6px 0 8px;isolation:isolate}
-nav button{width:36px;height:36px;border-radius:10px}
+nav{position:relative;display:flex;justify-content:center;gap:0;margin:6px 0 8px;isolation:isolate}
+nav button{width:25%;height:36px;border-radius:10px}
 nav button:hover{background:transparent}
 nav:before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w,36px);transform:translateX(var(--x,0));background:var(--tint);z-index:-1;border-radius:10px;opacity:0;transition:opacity .12s,transform .19s var(--ease)}
 nav:has(button:hover):before{opacity:1}
 nav button[aria-expanded=true],header button[aria-expanded=true]{background:var(--tint);color:var(--gold)}
+/* Full quarter-width targets with a centered 36px highlight. */
+@media(min-width:761px) and (hover:hover) and (pointer:fine){
+ nav:before,nav button[aria-expanded=true]:before{
+  width:36px;pointer-events:none
+ }
+ nav:before{left:calc(12.5% - 18px)}
+ nav button[aria-expanded=true]{background:transparent}
+ nav button[aria-expanded=true]:before{
+  content:"";position:absolute;inset:0;margin:auto;border-radius:10px;background:var(--tint);z-index:-1
+ }
+}
 #list .row:not(.active,.picked,:hover){color:color-mix(in srgb,var(--ink) 77%,var(--paper))}
 #list time{opacity:.8}
 #list .active time{opacity:1}
