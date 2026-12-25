@@ -13,8 +13,8 @@ function field(k){
  const val=prefs[k]
  const input='<input type="number" inputmode="'+(step<1?'decimal':'numeric')+'" aria-label="'+label+'" data-number="'+k+'" step="'+step+'" min="'+min+'" max="'+max+'" value="'+val+'">'
  const reset=btn('default:'+k,svg('RotateCcw',13),'undo','恢复默认'+label)
- const track=points?'<div class="track"><div class="meter"><span class="limit" aria-hidden="true">'+max+'</span><input aria-label="'+label+'滑块" type="range" data-range="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><div class="fill">'+input+'<i></i></div></div><div class="ticks">'+points.map(n=>btn('preset:'+k+':'+n,'',n===defaults[k]?'standard':'',label+' '+n).replace('<button','<button style="left:'+100*(n-min)/(max-min)+'%"')).join('')+'</div></div>':''
- return '<div data-field="'+k+'" class="field"><span>'+label+'</span>'+reset+(points?track:'<div class="stepper">'+icon('minus','Minus','缩小')+input+icon('plus','Plus','放大')+'</div>')+'</div>'
+ const track=points?'<div class="track"><input aria-label="'+label+'滑块" type="range" data-range="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><div class="ticks">'+points.map(n=>btn('preset:'+k+':'+n,'',n===defaults[k]?'standard':'',label+' '+n).replace('<button','<button style="left:'+100*(n-min)/(max-min)+'%"')).join('')+'</div></div>':''
+ return '<div data-field="'+k+'" class="field"><span>'+label+'</span>'+reset+(points?track+input:'<div class="stepper">'+icon('minus','Minus','缩小')+input+icon('plus','Plus','放大')+'</div>')+'</div>'
 }
 function settings(){
  const colors=themes.map((t,i)=>btn('theme:'+i,'<i style="background:linear-gradient(135deg,'+t[1]+' 50%,'+t[5]+' 50%)"></i>','palette '+(prefs.theme===i?'chosen':''),t[0])).join('')
@@ -46,24 +46,41 @@ function paint(k){
  row.querySelector('.undo').disabled=val===defaults[k]
  if(!range)return
  range.value=val
- const track=range.closest('.track')
- track.style.setProperty('--ratio',(val-range.min)/(range.max-range.min))
- updateLimit(track)
+ range.style.setProperty('--fill',100*(val-range.min)/(range.max-range.min)+'%')
  row.querySelectorAll('.ticks button').forEach(b=>{
   const match=+b.dataset.act.split(':')[2]===val
   b.classList.toggle('current',match);b.setAttribute('aria-pressed',match)
  })
 }
-function adjust(k,n){
+// Animate the thumb only for discrete jumps. Dragging always follows the pointer.
+function tweenThumb(range,from,to){
+ const started=performance.now()
+ function frame(now){
+  if(!range.isConnected)return
+  const t=Math.min(1,(now-started)/170)
+  range.value=from+(to-from)*(1-(1-t)**3)
+  range.style.setProperty('--fill',100*(range.value-range.min)/(range.max-range.min)+'%')
+  if(t<1)range.frame=requestAnimationFrame(frame)
+ }
+ range.frame=requestAnimationFrame(frame)
+}
+function adjust(k,n,animate=false){
+ const range=$('[data-range="'+k+'"]')
+ if(range)cancelAnimationFrame(range.frame)
+ const before=prefs[k]
  const [,min,max,step]=specs[k],p=position()
  prefs[k]=Number(Math.min(max,Math.max(min,Math.round(n/step)*step)).toFixed(2))
  apply();restore(p);paint(k)
-
+ if(animate&&range&&!reduced.matches&&before!==prefs[k]&&k!=='kaiWeight')tweenThumb(range,before,prefs[k])
 }
 box.oninput=e=>{
  const t=e.target,k=t.dataset.range
- if(k)adjust(k,+t.value)
- else if(t.dataset.number&&t.validity.valid&&t.value)adjust(t.dataset.number,+t.value)
+ if(k){
+  let v=+t.value
+  const [,min,max,,points]=specs[k]
+  if(t.matches(':active'))v=points.find(n=>Math.abs(n-v)<(max-min)*.018)??v
+  adjust(k,v)
+ }else if(t.dataset.number&&t.validity.valid&&t.value)adjust(t.dataset.number,+t.value)
 }
 box.onfocusin=e=>{
  const t=e.target,k=t.dataset.number
@@ -83,33 +100,12 @@ box.onkeydown=e=>{
  if(e.key==='Enter'){e.preventDefault();t.blur()}
 }
 box.ondblclick=e=>{
- const k=e.target.closest('.meter')?.querySelector('[data-range]').dataset.range
- if(k&&!e.target.dataset.number)adjust(k,defaults[k])
+ const k=e.target.dataset.range
+ if(k)adjust(k,defaults[k])
 }
 let held=false,waitPress,repeatPress
 box.onpointerdown=e=>{
- const meter=e.target.closest('.meter')
- if(meter&&!e.target.dataset.number&&e.button===0){
-  e.preventDefault()
-  const r=meter.querySelector('[data-range]'),k=r.dataset.range
-  const fill=meter.querySelector('.fill').getBoundingClientRect()
-  const rect=meter.getBoundingClientRect()
-  const minFill=parseFloat(getComputedStyle(meter).getPropertyValue('--minimum'))
-  const offset=Math.abs(e.clientX-fill.right)<24?fill.right-e.clientX:8
-  r.focus({preventScroll:true});meter.setPointerCapture(e.pointerId)
-  const update=event=>{
-   const ratio=(event.clientX+offset-rect.left-minFill)/Math.max(1,rect.width-minFill)
-   adjust(k,+r.min+ratio*(r.max-r.min))
-  }
-  meter.onpointermove=event=>{meter.classList.add('dragging');update(event)}
-  meter.onlostpointercapture=()=>{
-   meter.classList.remove('dragging');meter.onpointermove=null
-   const [,min,max,,points]=specs[k]
-   const snap=points.find(n=>Math.abs(n-prefs[k])<(max-min)*.018)
-   if(snap!=null)adjust(k,snap)
-  }
-  update(e);return
- }
+ if(e.target.dataset.range)cancelAnimationFrame(e.target.frame)
  held=false
  const b=e.target.closest('.stepper button')
  if(!b)return
@@ -238,8 +234,3 @@ document.addEventListener('pointerdown',dismissHint,true)
 window.addEventListener('blur',dismissHint)
 window.addEventListener('resize',positionHint)
 main.addEventListener('scroll',dismissHint)
-function updateLimit(track){
- const free=(track.clientWidth-parseFloat(getComputedStyle(track).getPropertyValue('--minimum')))*(1-Number(track.style.getPropertyValue('--ratio')))
- track.style.setProperty('--remaining',Math.max(0,Math.min(1,(free-44)/48)))
-}
-new ResizeObserver(()=>box.querySelectorAll('.track').forEach(updateLimit)).observe(box)

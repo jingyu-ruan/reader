@@ -246,8 +246,8 @@ function action(act,source){
  case 'font':prefs[a]=+v;apply();restore(anchor);refreshSettings();break
  case 'reset':prefs={...defaults};apply();restore(anchor);refreshSettings();break
  case 'minus':case 'plus':if(!held)adjust('size',prefs.size+(a==='plus'?1:-1));break
- case 'preset':{const [,k,n]=act.split(':');adjust(k,+n);break}
- case 'default':adjust(v,defaults[v]);break
+ case 'preset':{const [,k,n]=act.split(':');adjust(k,+n,true);break}
+ case 'default':adjust(v,defaults[v],true);break
  case 'style':settings();break
  case 'retry':sync()
  }

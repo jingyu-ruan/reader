@@ -249,22 +249,15 @@ dialog[data-panel=style]{padding:20px;width:min(336px,calc(100vw - 16px));backgr
 .field[data-field=size]{margin-bottom:6px}
 .stepper{background:var(--tint);border-radius:10px;padding:2px;gap:0}
 .controls .end{margin:2px 0 -8px;padding-top:10px}
-.track{flex:1;min-width:0;position:relative;height:54px;--minimum:72px}
-.meter{position:relative;display:flex;align-items:center;background:var(--tint);border-radius:17px;height:32px;cursor:ew-resize;user-select:none;touch-action:none;overflow:hidden;container-type:inline-size}
-.meter input[type=range]{position:absolute;width:100%;height:100%;opacity:0;pointer-events:none;margin:0}
-.meter:has(:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
-.fill{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:1px;height:100%;width:calc(var(--minimum) + (100% - var(--minimum))*var(--ratio));background:var(--ink);color:var(--paper);border-radius:inherit;transition:width .24s var(--ease)}
-.fill i{height:16px;width:3px;margin:0 11px 0 3px;background:currentColor;opacity:.66;border-radius:2px}
-.fill input[type=number]{color:inherit;padding:1px 0;font-size:13px;cursor:text}
-.fill input[type=number]:is(:hover,:focus){background:color-mix(in srgb,currentColor 14%,transparent)}
-.fill input[type=number]:focus-visible{outline:0!important}
-.limit{position:absolute;right:13px;color:var(--mute);font:12px var(--ui);font-variant-numeric:tabular-nums;opacity:var(--remaining,0);transition:opacity .16s}
-.dragging>*{transition:none}
-.ticks{position:absolute;inset:34px 12px auto calc(var(--minimum) - 12px)}
-.ticks button{height:22px}
+.track{flex:1;position:relative;margin:0 5px;height:42px}
+.track input{appearance:none;width:100%;height:26px;margin:0;cursor:pointer;display:block;touch-action:none}
+.track input::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--gold) var(--fill),var(--line) var(--fill));height:4px;border-radius:6px}
+.track input::-webkit-slider-thumb{appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:var(--white);border:2px solid var(--gold);box-shadow:0 1px 4px #0002}
+.track input::-moz-range-track{background:var(--line);height:4px;border-radius:6px}
+.track input::-moz-range-progress{background:var(--gold);height:4px}
+.track input::-moz-range-thumb{background:var(--white);border:2px solid var(--gold);border-radius:50%;width:11px;height:11px}
+.ticks{position:absolute;inset:25px 7px auto}
 .controls button,nav button{user-select:none}
 @media(max-width:380px){
  dialog[data-panel=style]{padding:16px}
- .track{--minimum:66px}
- .fill input[type=number]{font-size:16px}
 }
