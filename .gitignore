@@ -6,3 +6,4 @@ private/
 .env*
 .DS_Store
 __pycache__/
+articles.json.tmp
