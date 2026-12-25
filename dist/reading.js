@@ -168,7 +168,8 @@ document.onkeydown=e=>{
  if(box.open&&e.target.matches('input')&&key!=='escape')return
  if(box.open&&['f','[',']'].includes(key))box.close()
  if(key==='escape'){
-  if(q.value){q.value='';sidebar();q.blur()}
+  if(matches.length)clearMatches()
+  else if(q.value){q.value='';sidebar();q.blur()}
   else if(e.target===q)q.blur()
   else if(body.classList.contains('immersive'))immersive(false)
   else if(mobile.matches)toggle(false)
@@ -180,6 +181,9 @@ document.onkeydown=e=>{
   return
  }
  if(e.target.matches('input,textarea,select,[contenteditable]')||e.repeat)return
+ if(key==='enter'&&matches.length&&!box.open&&(!e.target.closest('button,a')||e.target.closest('#matches'))){
+  e.preventDefault();stepMatch(e.shiftKey?-1:1);return
+ }
  if(key==='f'){immersive(!body.classList.contains('immersive'));return}
  if(key==='['||key===']'){
   const foot=$('footer')

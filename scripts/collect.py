@@ -1,5 +1,24 @@
 """Build the local reader index from entries/ and memos/."""
 import argparse
+import subprocess
+from datetime import datetime, timezone
+
+
+def created_at(path):
+    try:
+        log = subprocess.run(
+            ["git", "log", "--follow", "--diff-filter=A", "--format=%aI", "--", path.name],
+            cwd=path.parent, text=True, capture_output=True, check=True,
+        ).stdout.splitlines()
+        if log:
+            return log[-1]
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    start = getattr(path.stat(), "st_birthtime", None)
+    if start is not None:
+        return datetime.fromtimestamp(start, timezone.utc).isoformat()
+
+
 import json
 from datetime import date
 from pathlib import Path
@@ -25,6 +44,10 @@ for group in ("entries", "memos"):
         elif len(rel.parts) < 3:
             parser.error(f"Place {rel} under memos/<topic>/")
         items.append({"path": rel.as_posix(), "md": path.read_text(encoding="utf-8-sig")})
+        if group == "memos":
+            created = created_at(path)
+            if created:
+                items[-1]["createdAt"] = created
 if not items:
     parser.error("No Markdown files found. Existing index was left untouched.")
 dest = Path(__file__).resolve().parents[1] / "dist" / "articles.json"

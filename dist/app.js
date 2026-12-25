@@ -68,10 +68,12 @@ list.onclick=e=>{
  if(anim)anim.onfinish=finish;else finish()
  if(expand)reveal(fold.firstElementChild,0,-6,to<360,240)
 }
-function sidebar(locate=false){
+function sidebar(locate=false,smooth=false){
+ contextButton()
  const query=q.value.trim().toLowerCase(), prev=visibleTab,state=states[tab]
  if(prev>=0&&!searching)states[prev].top=list.scrollTop
- const rebuild=prev!==tab||searching||query||docs!==renderedDocs
+ const flat=tab&&order!=='group'
+ const rebuild=flat||prev!==tab||searching||query||docs!==renderedDocs
  visibleTab=tab;searching=!!query;renderedDocs=docs
  if(rebuild){
   const a=docs.filter(d=>!query||d.md.toLowerCase().includes(query)||d.title.toLowerCase().includes(query)||d.date.includes(query))
@@ -83,22 +85,21 @@ function sidebar(locate=false){
    b.querySelector('small').textContent=a.filter(d=>d.tab===i).length
   })
   if(query){results(a.sort((x,y)=>(x.tab===tab?0:1)-(y.tab===tab?0:1)),query);list.scrollTop=0;return}
+  if(flat){
+   list.innerHTML=rows(sortedMemos());list.scrollTop=state.top
+  }else{
   const groups=new Map()
   for(const d of a)if(d.tab===tab){if(!groups.has(d.group))groups.set(d.group,[]);groups.get(d.group).push(d)}
   state.opened??=new Set([tab===cur.tab?cur.group:groups.keys().next().value])
   list.innerHTML=[...groups].map(([k,v])=>'<details data-key="'+esc(k)+'" '+(state.opened.has(k)?'open':'')+'><summary>'+svg('ChevronDown',15)+esc(tab?k:k.replace('-',' 年 ')+' 月')+'<small>'+v.length+'</small></summary><div class="fold"><div>'+rows(v)+'</div></div></details>').join('')
   list.scrollTop=state.top
+  }
   if(prev>=0&&prev!==tab)reveal(list,20*(tab-prev))
  }
  const active=list.querySelector('[data-act="read:'+cur.i+'"]')
  list.querySelector('.active')?.classList.remove('active')
  active?.classList.add('active')
- if(locate&&active){
-  const d=active.closest('details')
-  d.querySelector('.fold').getAnimations().forEach(a=>a.cancel())
-  d.classList.remove('closing');d.open=true;state.opened.add(d.dataset.key)
-  active.scrollIntoView({block:'nearest'})
- }
+ if(locate&&active)centerRow(active,smooth)
 }
 function head(){
  $('header').innerHTML=icon('side','PanelLeft','目录')+btn('locate',(cur.tab?'Memo':'Diary')+'　/　'+esc(cur.tab?cur.group:cur.group.replace('-',' 年 ')+' 月'),'crumb','定位当前文章')+'<div class="spacer"></div>'+icon('star','Bookmark',stars.includes(cur.path)?'取消收藏':'收藏',stars.includes(cur.path)?'marked':'')+icon('style','Aa','阅读设置')
@@ -107,23 +108,24 @@ function read(d,keep=false,source){
  const term=source?.matches('.result')?q.value.trim().toLowerCase():''
  if(cur)savePos()
  if(!d)return
+ const smooth=!!cur&&!keep
+ clearMatches();recordRoute(d)
  if(!keep&&document.activeElement===q)q.blur()
- if(!term&&!keep&&cur===d){box.close();toggleMobileOff();q.value='';tab=d.tab;sidebar(true);return}
+ if(!term&&!keep&&cur===d){box.close();toggleMobileOff();q.value='';tab=d.tab;sidebar(true,true);return}
  const turn=source?.closest('footer'), direct=source?.closest('#list')&&!q.value
  const dir=turn?(source===turn.firstElementChild?-1:1):0
  cur=d;tab=d.tab;recent=[d.path,...recent.filter(p=>p!==d.path)].slice(0,100);localStorage.paperRecent=JSON.stringify(recent)
  if(!keep){box.close();q.value='';toggleMobileOff();main.scrollTop=0}
- document.title=d.title;head();sidebar(!keep)
+ document.title=d.title;head();sidebar(!keep,smooth)
  header.classList.remove('quiet')
  header.querySelectorAll('button').forEach(tip)
- let group=docs.filter(x=>d.tab?x.group===d.group:x.tab===0),i=group.indexOf(d)
+ let group=d.tab&&order!=='group'&&order!=='recent'?sortedMemos():docs.filter(x=>d.tab?x.group===d.group:x.tab===0),i=group.indexOf(d)
  let date=d.date?d.date.replace(/-(\d+)-(\d+)/,(_,m,day)=>' 年 '+Number(m)+' 月 '+Number(day)+' 日'):''
  let weekday=d.date&&!d.tab?'星期'+'日一二三四五六'[new Date(d.date+'T12:00').getDay()]:''
  let count=d.body.match(/[\p{Script=Han}]|[a-z0-9]+/giu)?.length||0
- $('article').innerHTML='<h1>'+esc(d.title)+'</h1><div class="meta">'+[date,weekday,count+' 字'].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+'<div class="prose">'+renderBody(d.body)+'</div>'+'<footer>'+(i?btn('read:'+group[i-1].i,svg('ChevronLeft')+esc(group[i-1].title)):'<span></span>')+(group[i+1]?btn('read:'+group[i+1].i,esc(group[i+1].title)+svg('ChevronRight')):'')+'</footer>'
+ $('article').innerHTML='<h1>'+esc(d.title)+'</h1><div class="meta">'+[date,weekday,count+' 字'].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>'+'<div class="prose">'+renderBody(d.body)+'</div>'+'<footer>'+(i?btn('read:'+group[i-1].i,svg('ChevronLeft')+'<span>'+esc(group[i-1].title)+'</span>'):'<span></span>')+(group[i+1]?btn('read:'+group[i+1].i,'<span>'+esc(group[i+1].title)+'</span>'+svg('ChevronRight')):'')+'</footer>'
  if(term){
-  highlight($('article'),term)
-  jump($('article mark'))
+  findInArticle(term)
  }else restore(saved[d.path])
  lastTop=main.scrollTop;hideNote()
  if(!keep&&!term&&!main.scrollTop){
@@ -240,7 +242,11 @@ function action(act,source){
  const marked=source.classList.toggle('marked')
  source.setAttribute('aria-label',marked?'取消收藏':'收藏');tip(source)
  motion(source.firstElementChild,[{scale:1},{scale:1.13},{scale:1}],200);break
- case 'calendar':month=cur.tab?docs[0].group:cur.group;calendar();break
+ case 'calendar':if(tab)sortPanel();else{month=cur.tab?docs.find(x=>!x.tab)?.group:cur.group;if(month)calendar();else dialog('日历',rows([]))}break
+ case 'order':order=v;localStorage.memoOrder=v;box.close();renderedDocs=null;sidebar();list.scrollTop=0;break
+ case 'nextMatch':stepMatch(1);break
+ case 'previousMatch':stepMatch(-1);break
+ case 'clearMatches':clearMatches();break
  case 'month':calendarStep(v);break
  case 'theme':prefs.bg=0
  case 'font':prefs[a]=+v;apply();restore(anchor);refreshSettings();break
@@ -254,7 +260,7 @@ function action(act,source){
 }
 $('nav').innerHTML=[['random','Dices','随机'],['stars','Star','精选'],['calendar','CalendarDays','日历'],['recent','History','历史']].map(([a,n,t])=>btn(a,svg(n,18)+'<span>'+t+'</span>','',t).replace(/ title="[^"]*"/,'')).join('')
 $('#search').insertAdjacentHTML('afterbegin',svg('Search',16))
-q.oninput=()=>sidebar()
+q.oninput=()=>{clearMatches();sidebar()}
 box.onclick=e=>{if(e.target===box){let r=box.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)box.close()}}
 document.onclick=e=>{let b=e.target.closest('[data-act]');if(b&&(cur||b.dataset.act==='retry'))action(b.dataset.act,b);if(e.target===$('#shade'))toggle(false)}
 async function sync(){
@@ -264,7 +270,7 @@ async function sync(){
  let next=JSON.parse(s).sort((a,b)=>a.path.startsWith('entries/')&&b.path.startsWith('entries/')?b.path.localeCompare(a.path):a.path.localeCompare(b.path)).map(parse)
  if(!next.length)throw Error()
  docs=next;pool=[];raw=s;if(box.open)box.close()
- if(!cur)random();else read(docs.find(x=>x.path===cur.path)||docs[0],true)
+ if(!cur){const target=routedDoc();if(target)read(target);else random()}else read(docs.find(x=>x.path===cur.path)||docs[0],true)
  }catch(e){console.error(e);if(!cur)$('article').innerHTML=btn('retry','重新加载')}
 }
 apply();document.addEventListener('DOMContentLoaded',sync);setInterval(()=>{if(!document.hidden)sync()},60000);document.onvisibilitychange=()=>{if(!document.hidden)sync()}

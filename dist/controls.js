@@ -25,6 +25,7 @@ function settings(){
 }
 function refreshSettings(){
  const group=$('.opts')
+ $('.colors').style.setProperty('--palette',prefs.theme)
  group.style.setProperty('--index',prefs.font)
  for(const [selector,index] of [['.opts button',prefs.font],['.colors button',prefs.theme]]){
   box.querySelectorAll(selector).forEach((b,i)=>b.classList.toggle('chosen',i===index))
@@ -102,6 +103,7 @@ box.onkeydown=e=>{
 box.ondblclick=e=>{
  const k=e.target.dataset.range
  if(k)adjust(k,defaults[k])
+ if(e.target.dataset.number==='size'){e.target.value=defaults.size;adjust('size',defaults.size);e.target.select()}
 }
 let held=false,waitPress,repeatPress
 box.onpointerdown=e=>{
@@ -198,6 +200,7 @@ function positionHint(){
  hint.style.top=(r.bottom+6)+'px'
 }
 function requestHint(button,instant=false){
+ if(body.classList.contains('showKeys'))return
  if(button===trigger){clearTimeout(closeTimer);return}
  dismissHint()
  if(button.getAttribute('aria-expanded')==='true')return

@@ -265,3 +265,37 @@ dialog[data-panel=style]{padding:20px;width:min(336px,calc(100vw - 16px));backgr
 @media(max-width:380px){
  dialog[data-panel=style]{padding:16px}
 }
+
+/* Article search and contextual ordering */
+#matches:not([hidden]){
+ position:fixed;right:18px;bottom:max(18px,env(safe-area-inset-bottom));z-index:2;
+ display:flex;align-items:center;gap:2px;background:var(--white);border:1px solid var(--line);
+ box-shadow:0 3px 15px #0001;border-radius:12px;padding:4px;color:var(--mute)
+}
+#matches button{width:34px;height:34px;padding:0}
+#matches output{padding:0 8px;font-size:13px;font-variant-numeric:tabular-nums}
+mark.hit{background:var(--gold);color:var(--paper);outline:2px solid var(--gold)}
+dialog:has(.order){width:min(180px,90vw)}
+.order{width:100%;justify-content:space-between}
+.order.selected{color:var(--gold);background:var(--tint)}
+.order.selected:after{content:"✓"}
+footer button{position:relative;padding:9px 0;gap:8px;max-width:47%}
+footer button:last-child{text-align:right}
+footer button span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+footer button:hover{color:var(--gold);background:transparent}
+footer svg{transition:transform .2s var(--ease)}
+footer button:first-child:hover svg{transform:translateX(-3px)}
+footer button:last-child:hover svg{transform:translateX(3px)}
+.showKeys [data-tip]::before,.showKeys footer button::before{
+ content:attr(data-tip);position:absolute;z-index:4;right:-3px;top:-4px;
+ border:1px solid var(--line);background:var(--ink);color:var(--paper);padding:1px 4px;
+ min-width:10px;text-align:center;font:11px/15px var(--ui);border-radius:5px;white-space:nowrap;pointer-events:none
+}
+.showKeys header [data-act=side]::before{left:0;right:auto}
+.showKeys footer button:first-child::before{content:"[";right:auto;left:0;top:-12px}
+.showKeys footer button:last-child::before{content:"]";top:-12px}
+.showKeys header.quiet{opacity:1!important;transform:none!important}
+.range-preview{position:absolute;top:-16px;transform:translateX(-50%);pointer-events:none;background:var(--ink);color:var(--paper);border-radius:5px;font:12px/18px var(--ui);padding:1px 6px;font-variant-numeric:tabular-nums}
+.controls .colors{position:relative}
+.controls .colors:before{content:"";position:absolute;top:0;left:calc(8px + (100% - 54px) * var(--palette) / 3);width:38px;height:38px;box-sizing:border-box;border-radius:50%;outline:1.5px solid var(--gold);pointer-events:none;transition:left .3s var(--ease)}
+.palette.chosen{outline:none}

@@ -65,11 +65,15 @@ python3 scripts/collect.py ~/Documents/notes
 | 快捷键 | 功能 |
 | --- | --- |
 | `Ctrl K` / `⌘ K` | 聚焦全文搜索，方向键选择，Enter 打开 |
-| `R` / `S` / `C` / `H` | 随机、精选、日历、历史 |
+| `R` / `S` / `C` / `H` | 随机、精选、日历（Memo 中为排序）、历史 |
 | `A` / `B` | 阅读设置、切换收藏 |
 | `[` / `]` | 上一篇、下一篇 |
 | `Ctrl \` / `⌘ \` | 切换目录 |
 | `F` / `Esc` | 切换沉浸模式、退出当前操作 |
+
+按住 `Ctrl` 或 `⌘` 半秒可以查看快捷键。打开搜索结果后，按 `Enter` 和 `Shift Enter` 在当前文章中循环查找，按 `Esc` 清除高亮。手机上可使用右下角的箭头。
+
+独立地址使用 `#/diary/2025-04-06` 和 `#/memo/life/reading` 这样的格式。刷新、浏览器前进和后退都会保留文章标识。Memo 默认按主题分组，也可以按创建时间、标题或最近阅读排列。索引的 `createdAt` 接受 ISO 8601 时间，缺少时间的笔记排在末尾，同一时间按标题排序。导入脚本优先使用 Git 首次添加记录，其次采用文件系统提供的出生时间。
 
 ## 数据与部署
 
@@ -84,6 +88,7 @@ python3 scripts/collect.py ~/Documents/notes
 | 文件 | 职责 |
 | --- | --- |
 | [app.js](dist/app.js) | 索引加载、文章解析、目录、日历及导航 |
+| [navigation.js](dist/navigation.js) | 文章地址、排序、搜索跳转和快捷键提示 |
 | [reading.js](dist/reading.js) | 搜索、脚注渲染、阅读位置和键盘操作 |
 | [controls.js](dist/controls.js) | 排版控件、快捷键提示和脚注浮层 |
 | [style.css](dist/style.css) | 排版、布局、动效与减少动态效果适配 |
