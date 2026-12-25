@@ -114,10 +114,9 @@ function sidebar(locate=false,smooth=false){
   const a=docs.filter(d=>!query||d.md.toLowerCase().includes(query)||d.title.toLowerCase().includes(query)||d.date.includes(query))
   const tabs=$('#tabs')
   tabs.classList.toggle('memo',!!tab)
-  if(!tabs.children.length)tabs.innerHTML=['Diary','Memo'].map((x,i)=>btn('tab:'+i,x+' <small></small>')).join('')
+  if(!tabs.children.length)tabs.innerHTML=['日记','札记'].map((x,i)=>btn('tab:'+i,x)).join('')
   Array.from(tabs.children).forEach((b,i)=>{
    b.classList.toggle('chosen',i===tab);b.setAttribute('aria-pressed',i===tab)
-   b.querySelector('small').textContent=a.filter(d=>d.tab===i).length
   })
   if(query){
    const hits=tab?sortedMemos().filter(d=>a.includes(d)):a.filter(d=>!d.tab)
@@ -142,7 +141,7 @@ function sidebar(locate=false,smooth=false){
  if(locate&&active)centerRow(active,smooth)
 }
 function head(){
- $('header').innerHTML=icon('side','PanelLeft','目录')+btn('locate',(cur.tab?'Memo':'Diary')+'　/　'+esc(cur.tab?cur.group:cur.group.replace('-',' 年 ')+' 月'),'crumb','定位当前文章')+'<div class="spacer"></div>'+icon('star','Bookmark',stars.includes(cur.path)?'取消收藏':'收藏',stars.includes(cur.path)?'marked':'')+icon('style','Aa','阅读设置')
+ $('header').innerHTML=icon('side','PanelLeft','目录')+btn('locate',(cur.tab?'札记':'日记')+'　/　'+esc(cur.tab?cur.group:cur.group.replace('-',' 年 ')+' 月'),'crumb','定位当前文章')+'<div class="spacer"></div>'+icon('star','Bookmark',stars.includes(cur.path)?'取消收藏':'收藏',stars.includes(cur.path)?'marked':'')+icon('style','Aa','阅读设置')
 }
 function footerHTML(d){
  let group=d.tab&&order!=='group'&&order!=='recent'?sortedMemos():docs.filter(x=>d.tab?x.group===d.group:x.tab===0),i=group.indexOf(d)
