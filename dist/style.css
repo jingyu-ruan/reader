@@ -368,3 +368,8 @@ footer button:last-child:hover svg{transform:translateX(3px)}
 
 /* 麦浪 */
 ::selection{background:#ebdba9;color:#302c22;text-shadow:none}
+.wheat-end{font-size:var(--size);white-space:nowrap;user-select:none;pointer-events:none}
+.wheat-end::before{content:"\2060"}
+.wheat-end svg{width:.77778em;height:.77778em;margin-inline-start:.16em;vertical-align:-.02em}
+.no-hits{text-align:center}
+.no-hits::before{content:"";display:block;width:64px;height:64px;margin:14px auto 16px;background:url("collapse.svg") center/contain no-repeat}

@@ -61,6 +61,7 @@ function keepPhrases(root){
  }
 }
 function composeArticle(note,searching){
+ wheatEnd($(".prose"))
  const lead=note?$('.prose > blockquote:first-child'):null
  if(lead?.querySelector('p:first-child > strong:first-child')?.textContent==='对话摘要')lead.classList.add('abstract')
  if(!searching){
@@ -68,4 +69,41 @@ function composeArticle(note,searching){
   keepPhrases($('.prose'))
  }
  fitLines()
+}
+
+// Keep the signature outside the searchable text and before footnotes.
+function wheatEnd(prose){
+ let tail=prose.querySelector(':scope > :last-child')
+ while(tail?.matches('.notes,hr'))tail=tail.previousElementSibling
+ if(!tail)return
+ const text=prose.textContent.trim().normalize()
+ const plain=text.replace(/[\s\p{P}]/gu,'')
+ let seed=17,n=0
+ for(const c of plain){
+  seed=(Math.imul(seed,31)+c.codePointAt(0))>>>0
+  n++
+ }
+ const stops=(text.match(/[，。！？、；,.!?]/g)||[]).length
+ const density=.65*Math.min(1,Math.log1p(n)/Math.log(2001))+.35*Math.min(1,stops*6/(n+18))
+ const pixels=[],dither=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5]
+ for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+  const r=Math.hypot(x-7.5,y-7.5)/8
+  const t=(dither[y%4*4+x%4]+.5)/16
+  const k=Math.floor(Math.max(0,r*4.7-.45+t))
+  if(k>=4)continue
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  pixels.push({x,y,k,score:seed/4294967296+r*.24-(r<.24?2:0)})
+ }
+ const paths=['','','','']
+ pixels.sort((a,b)=>a.score-b.score).slice(0,Math.round((.62+.30*density)*pixels.length))
+  .forEach(({x,y,k})=>paths[k]+='M'+x+' '+y+'h1v1h-1Z')
+ const mark=document.createElement('span')
+ mark.className='wheat-end'
+ mark.setAttribute('aria-hidden','true')
+ mark.innerHTML='<svg viewBox="0 0 16 16" shape-rendering="crispEdges">'+
+  ['#f4edd8','#decea0','#b7aa81','#758e84'].map((fill,i)=>
+   '<path fill="'+fill+'" opacity="'+(i===3?.82:1)+'" d="'+paths[i]+'"/>').join('')+'</svg>'
+ while(tail.matches('blockquote,ul,ol,li')&&tail.lastElementChild?.matches('p,ul,ol,li,blockquote'))tail=tail.lastElementChild
+ if(tail.matches('pre,table'))tail.after(mark)
+ else tail.append(mark)
 }
