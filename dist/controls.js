@@ -118,7 +118,7 @@ window.addEventListener('blur',stopPress)
 document.addEventListener('pointerdown',e=>{
  if(!box.open||box.contains(e.target))return
  const trigger=e.target.closest('[data-act]')
- if(!panels.includes(trigger?.dataset.act))box.close()
+ if(!panels.includes(trigger?.dataset.act))dismissPanel()
 },true)
 nav.onpointerover=e=>{
  const b=e.target.closest('button')
