@@ -27,7 +27,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("folder", type=Path, help="Directory containing entries/, memos/ or notes/")
 root = parser.parse_args().folder.resolve()
 items = []
-dates = set()
+entry_ids = set()
 # Both note roots map to the same reader URLs. Never silently shadow a note.
 note_roots = [name for name in ("memos", "notes") if (root / name).is_dir()]
 if len(note_roots) > 1:
@@ -41,12 +41,15 @@ for group in ["entries", *note_roots]:
             continue
         if group == "entries":
             try:
-                day = date.fromisoformat(path.stem).isoformat()
+                day = date.fromisoformat(path.stem[:10]).isoformat()
             except ValueError:
                 parser.error(f"Expected YYYY-MM-DD.md at {rel}")
-            if day != path.stem or day in dates:
-                parser.error(f"Invalid or duplicate date at {rel}")
-            dates.add(day)
+            suffix = path.stem[10:]
+            if day != path.stem[:10] or (suffix and (not suffix.startswith("-") or not suffix[1:].strip())):
+                parser.error(f"Expected YYYY-MM-DD.md or YYYY-MM-DD-title.md at {rel}")
+            if path.stem in entry_ids:
+                parser.error(f"Duplicate diary URL at {rel}")
+            entry_ids.add(path.stem)
         elif len(rel.parts) < 3:
             parser.error(f"Place {rel} under {group}/<topic>/")
         items.append({"path": rel.as_posix(), "md": path.read_text(encoding="utf-8-sig")})

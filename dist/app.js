@@ -286,9 +286,11 @@ function calendar(dir=0){
  let h='<div class="bar month">'+(i>0?icon('month:'+months[i-1],'ChevronLeft','上月'):'<span></span>')+y+' 年 '+m+' 月'+(months[i+1]?icon('month:'+months[i+1],'ChevronRight','下月'):'<span></span>')+'</div><div class="grid">'+[...'一二三四五六日'].map(d=>'<small>'+d+'</small>').join('')+'<span></span>'.repeat((new Date(y,m-1,1).getDay()+6)%7)
  const now=new Date(),thisMonth=y===now.getFullYear()&&m===now.getMonth()+1
  for(let k=1;k<=new Date(y,m,0).getDate();k++){
- let d=docs.find(x=>!x.tab&&x.date===month+'-'+String(k).padStart(2,'0'))
+ const entries=docs.filter(x=>!x.tab&&x.date===month+'-'+String(k).padStart(2,'0'))
  const today=thisMonth&&k===now.getDate()?'today':''
- h+=d?btn('read:'+d.i,k,today+(d===cur?' chosen':''),d.title):'<small class="'+today+'">'+k+'</small>'
+ const dates=entries.map(d=>btn('read:'+d.i,k,today+(d===cur?' chosen':''),d.title))
+ if(dates.length>1)h+='<div class="same-day">'+dates.join('')+'</div>'
+ else h+=dates[0]||'<small class="'+today+'">'+k+'</small>'
  }
  dialog('日历',h+'</div>',dir)
 }

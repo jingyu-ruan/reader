@@ -1,6 +1,6 @@
 // Reader URLs use document identifiers, independent of current list order.
 function route(d){
- const path=d.tab?'memo/'+d.path.split('/').slice(1).join('/').replace(/\.md$/i,''):'diary/'+d.date
+ const path=d.tab?'memo/'+d.path.split('/').slice(1).join('/').replace(/\.md$/i,''):'diary/'+d.path.split('/').pop().slice(0,-3)
  return '#/'+path.split('/').map(encodeURIComponent).join('/')
 }
 function routedDoc(){
