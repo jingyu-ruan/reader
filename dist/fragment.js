@@ -4,9 +4,9 @@
  const sheet=document.createElement('dialog')
  sheet.id='fragment'
  sheet.setAttribute('aria-label','随机一句')
- sheet.innerHTML='<div aria-live="polite" aria-atomic="true"><button type="button"><span class="sentence"></span><span class="credit"><time></time><span></span></span></button></div>'
+ sheet.innerHTML='<div aria-live="polite" aria-atomic="true"><p class="sentence"></p><button type="button" class="credit"><time></time><span></span></button></div>'
  document.body.append(sheet)
- const line=sheet.querySelector('.sentence'), source=sheet.querySelector('button'), credit=sheet.querySelector('.credit')
+ const line=sheet.querySelector('.sentence'), source=sheet.querySelector('.credit')
  // The enlarged line has its own width. Never overwrite the article's leading.
  function fitFragment(){
   if(!sheet.open||!line.clientWidth)return
@@ -63,10 +63,10 @@
   const {d,text}=trail[pos]
   line.textContent=text
   keepPhrases(line)
-  credit.firstChild.dateTime=d.date
-  credit.firstChild.textContent=d.date.replaceAll('-','/')
-  credit.lastChild.textContent=d.title
-  source.setAttribute('aria-label',text+' 阅读原文 '+d.date+' '+d.title)
+  source.firstChild.dateTime=d.date
+  source.firstChild.textContent=d.date.replaceAll('-','/')
+  source.lastChild.textContent=d.title
+  source.setAttribute('aria-label','阅读原文 '+d.date+' '+d.title)
   if(!reduced.matches)sheet.firstChild.animate([{opacity:0,filter:'blur(4px)'},{opacity:1,filter:'blur(0)'}],{duration:250,delay:pos===0?110:0,fill:'backwards',easing:'ease-out'})
   return true
  }
