@@ -9,7 +9,7 @@ nav .holding::before{content:"";position:absolute;inset:0;margin:auto;width:32px
 #fragment::backdrop{background:transparent}
 @keyframes paper-in{from{opacity:0}}
 #fragment>div{margin:auto;width:min(100%,var(--measure));font:var(--weight) calc(var(--size) * 1.28)/var(--leading) var(--font);text-wrap:balance}
-#fragment .sentence{margin:0;cursor:pointer;letter-spacing:var(--tracking);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#fragment .sentence{margin:0;cursor:text;letter-spacing:var(--tracking);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 #fragment .credit{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:.2em 1em;margin:1.25rem auto 0;max-width:100%;padding:11px 0;font:400 14px/1.6 var(--ui);letter-spacing:normal;text-align:center;background:none;color:var(--mute);transition:color .18s}
 #fragment .credit>*{font:inherit;letter-spacing:inherit;color:inherit}
 #fragment .credit time{font-variant-numeric:tabular-nums;white-space:nowrap}
